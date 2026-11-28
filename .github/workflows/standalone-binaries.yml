@@ -15,6 +15,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/standalone-binaries.yml"
+      - ".python-version"
       - "tools/build_binary.py"
       - "tools/pyinstaller_entry.py"
       - "pyproject.toml"
@@ -24,10 +25,7 @@ on:
 permissions:
   contents: read
 
-env:
-  # The standalone binaries bundle their own interpreter, so one Python
-  # version is enough here. Bump it when a newer stable release is available.
-  PYTHON_VERSION: "3.15.2"
+# The Python version used to freeze the binaries lives in .python-version.
 
 jobs:
   build:
@@ -54,10 +52,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Python ${{ env.PYTHON_VERSION }}
+      - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version-file: .python-version
 
       - name: Install dependencies
         shell: bash
