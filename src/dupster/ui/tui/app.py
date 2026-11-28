@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -38,7 +39,7 @@ from dupster.application.planner import (
     total_reclaim_bytes,
 )
 from dupster.application.scanner import find_duplicates_detailed_async
-from dupster.domain.models import DuplicateGroup
+from dupster.domain.models import DuplicateGroup, ScanCancelled
 from dupster.infrastructure.filesystem import get_size, open_file
 from dupster.utils.formatting import human_size
 
@@ -1046,7 +1047,7 @@ class DupsterApp(App):
     BINDINGS = [
         Binding("q", "quit", "Quit"),
         Binding("ctrl+p", "command_palette", "Search", key_display="ctrl+p"),
-        Binding("ctrl+c", "quit", "Force Quit"),
+        Binding("ctrl+c", "force_quit", "Force Quit"),
         Binding("s", "scan", "Scan"),
         Binding("o", "open_selected", "Open"),
         Binding("c", "copy_selected_path", "Copy Path"),
@@ -1084,6 +1085,8 @@ class DupsterApp(App):
         self.scan_verify = verify
         self.scan_follow_symlinks = follow_symlinks
         self.last_stats = None
+        self._scan_cancel: threading.Event | None = None
+        self._scan_task: asyncio.Task | None = None
         self.groups: list[DuplicateGroup] = []
         self.current_group_idx: int | None = None
         self.current_file_idx: int | None = None
@@ -1389,12 +1392,13 @@ class DupsterApp(App):
     def on_mount(self) -> None:
         self.watch(self, "theme", self._on_theme_changed, init=False)
         self._refresh_footer()
-        asyncio.create_task(self.action_scan())
+        self.action_scan()
 
     def on_resize(self, event: Resize) -> None:
         self._refresh_footer(event.size.width)
 
     def on_unmount(self) -> None:
+        self.cancel_scan()
         if self._theme_previewing:
             picker_query = self.query(ThemePicker)
             if picker_query.nodes:
@@ -1567,34 +1571,83 @@ class DupsterApp(App):
             )
         )
 
-    async def action_scan(self) -> None:
+    def cancel_scan(self) -> None:
+        """Stop the running scan, if any, so no worker thread outlives the app."""
+        if self._scan_cancel is not None:
+            self._scan_cancel.set()
+        task = self._scan_task
+        if task is not None and not task.done():
+            task.cancel()
+
+    def action_scan(self) -> None:
+        """Start a scan in the background, replacing one that is still running.
+
+        It must not be awaited by the key handler: that would block the message
+        loop for the whole scan, and `q` would not be heard until it finished.
+        """
+        if self._scan_cancel is not None:
+            self._scan_cancel.set()
+        cancel = threading.Event()
+        self._scan_cancel = cancel
+        self._scan_task = asyncio.create_task(self._scan(cancel))
+
+    async def _scan(self, cancel: threading.Event) -> None:
         progress = self.query_one("#progress", ProgressBar)
-        progress.update(total=100, progress=0)
-        self.query_one("#summary", Static).update(
-            Text.assemble(
+        # No total yet: the walk has to finish before we know how many files
+        # there are, so show an indeterminate bar until then.
+        progress.update(total=None)
+        root_label = self._display_path(self._scan_root_path())
+        summary = self.query_one("#summary", Static)
+
+        def _scanning_text(detail: str) -> Text:
+            return Text.assemble(
                 ("Scanning...", self._style("primary", "#38bdf8", "bold")),
                 ("\n"),
-                (self._scan_root_path(), "dim"),
+                (root_label, "dim"),
+                ("\n"),
+                (detail, "dim"),
             )
-        )
+
+        summary.update(_scanning_text("Looking for files..."))
         self._update_dashboard(scanning=True)
 
+        def _walk_progress(found: int, directory: str) -> None:
+            if cancel.is_set():
+                return
+            summary.update(
+                _scanning_text(f"Found {found:,} files so far\n{self._display_path(directory, 70)}")
+            )
+
         progress_driver = _SmoothProgress(progress)
+        comparing = False
 
         def _progress(i: int, t: int) -> None:
+            nonlocal comparing
             try:
+                if not comparing:
+                    comparing = True
+                    progress.update(total=100, progress=0)
+                    summary.update(_scanning_text(f"Comparing {t:,} files..."))
                 progress_driver(i, t)
             except Exception:
                 pass
 
-        hm, stats, sizes = await find_duplicates_detailed_async(
-            self.folder,
-            _progress,
-            workers=self.scan_workers,
-            min_size=self.scan_min_size,
-            verify=self.scan_verify,
-            follow_symlinks=self.scan_follow_symlinks,
-        )
+        try:
+            hm, stats, sizes = await find_duplicates_detailed_async(
+                self.folder,
+                _progress,
+                workers=self.scan_workers,
+                min_size=self.scan_min_size,
+                verify=self.scan_verify,
+                follow_symlinks=self.scan_follow_symlinks,
+                cancel=cancel,
+                walk_cb=_walk_progress,
+            )
+        except ScanCancelled:
+            # Quit or a newer scan took over; the UI is not ours to update.
+            return
+        if progress.total is None:
+            progress.update(total=100, progress=0)
         self.last_stats = stats
         self.groups = groups_from_hash_map(hm, sizes)
         self._refresh_groups_list()
@@ -1748,7 +1801,7 @@ class DupsterApp(App):
         if errors:
             self.notify("Some files could not be deleted.", severity="error")
         self.notify(f"Deleted {deleted} duplicate file(s) from the selected group.")
-        asyncio.create_task(self.action_scan())
+        self.action_scan()
 
     def _build_bulk_plan(self) -> list[dict]:
         return bulk_delete_plan(self.groups)
@@ -1834,7 +1887,7 @@ class DupsterApp(App):
         if errors:
             self.notify("Some files could not be deleted.", severity="error")
         self.notify(f"Deleted {deleted} duplicate file(s) across {len(event.plan)} group(s).")
-        asyncio.create_task(self.action_scan())
+        self.action_scan()
 
     def _restore_split_layout(self) -> None:
         """Bring both panes and widgets back to their normal side-by-side layout."""
@@ -1908,7 +1961,13 @@ class DupsterApp(App):
         if self._pane_maximized is not None:
             self._restore_split_layout()
             return
+        self.cancel_scan()
         self.exit()
+
+    def action_force_quit(self) -> None:
+        """Ctrl+C: always leave, with the conventional exit status for SIGINT."""
+        self.cancel_scan()
+        self.exit(return_code=130)
 
     def action_exit_maximize(self) -> None:
         """Exit maximize mode if active; otherwise this binding is a no-op."""

@@ -21,7 +21,7 @@ def test_progress_callback_invoked(tmp_path):
 def test_file_discovery_does_not_block_event_loop(monkeypatch, tmp_path):
     events = []
 
-    def slow_scan_entries(root, follow_symlinks=False):
+    def slow_scan_entries(root, follow_symlinks=False, cancel=None, on_progress=None):
         time.sleep(0.05)
         events.append("scan_done")
         return []
