@@ -5,6 +5,19 @@ All notable changes to Dupster will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Live feedback while Dupster walks the folder tree: a running file count, the directory being read and an indeterminate progress bar, with the scan root shown as `~` when it is your home folder
+
+### Changed
+- CI lint, tests and the install check now run on a single Python version (3.15.2, from `.python-version`) on Ubuntu and macOS
+
+### Fixed
+- Quitting during a scan no longer leaves the terminal hanging or prints a `KeyboardInterrupt` traceback from `threading._shutdown`; the scan is cancelled and its worker threads stop at the next checkpoint (#5)
+- `Ctrl+C` now exits with status 130
+- Pressing `s` to rescan no longer blocks the UI, so `q` keeps working while a scan runs
+
 ## [0.0.8] - 2026-09-12
 
 ### Added
