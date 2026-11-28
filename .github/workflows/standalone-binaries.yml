@@ -2,13 +2,23 @@ name: Standalone Binaries
 
 # Builds one PyInstaller executable per OS and CPU architecture.
 # - On a version tag the binaries are attached to the GitHub Release.
-# - On a manual run they are only uploaded as workflow artifacts, so the
-#   packaging can be tested without cutting a release.
+# - On a manual run or a pull request that touches the packaging they are only
+#   uploaded as workflow artifacts, so the packaging can be tested without
+#   cutting a release. (GitHub only offers manual runs for workflows that
+#   exist on the default branch.)
 on:
   push:
     tags:
       - "v*.*.*"
       - "v*.*.*-*"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/standalone-binaries.yml"
+      - "tools/build_binary.py"
+      - "tools/pyinstaller_entry.py"
+      - "pyproject.toml"
+      - "uv.lock"
   workflow_dispatch:
 
 permissions:
