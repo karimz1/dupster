@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - CI lint, tests and the install check now run on a single Python version (3.15.2, from `.python-version`) on Ubuntu and macOS
 - The project now requires Python 3.15 or newer
+- The Homebrew release workflow and formula now use Python 3.15 (`python@3.15`), and the dev container uses the 3.15 image
 
 ### Fixed
 - Quitting during a scan no longer leaves the terminal hanging or prints a `KeyboardInterrupt` traceback from `threading._shutdown`; the scan is cancelled and its worker threads stop at the next checkpoint (#5)
