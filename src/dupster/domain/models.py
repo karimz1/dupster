@@ -2,6 +2,10 @@ import os
 from dataclasses import dataclass
 
 
+class ScanCancelled(Exception):
+    """Raised inside a scan that was asked to stop, so workers unwind promptly."""
+
+
 @dataclass
 class FileEntry:
     """A file discovered during the walk, with the stat data gathered in the same syscall."""

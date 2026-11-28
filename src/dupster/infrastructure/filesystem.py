@@ -2,25 +2,58 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator
+import threading
+import time
+from collections.abc import Callable, Iterator
 from datetime import datetime
+from typing import Optional
 
-from dupster.domain.models import FileEntry
+from dupster.domain.models import FileEntry, ScanCancelled
 
 ZIP_EXT = ".zip"
 
+# How often the walk looks at the cancel flag while inside one big directory.
+_CHECK_EVERY = 256
+# Minimum gap between two walk progress reports, so a huge tree does not flood the UI.
+_REPORT_INTERVAL = 0.1
 
-def iter_entries(root: str, follow_symlinks: bool = False) -> Iterator[FileEntry]:
+WalkProgressCb = Callable[[int, str], None]
+
+
+def iter_entries(
+    root: str,
+    follow_symlinks: bool = False,
+    cancel: Optional[threading.Event] = None,
+    on_progress: Optional[WalkProgressCb] = None,
+) -> Iterator[FileEntry]:
     """Walk `root` yielding FileEntry.
 
     Uses os.scandir so that size, device, inode and mtime all come from the one
     stat the directory read already performs. The previous os.walk plus
     os.path.isfile approach paid a second stat syscall for every file.
+
+    `cancel` is polled once per directory and every few hundred entries, and
+    raises ScanCancelled when set. `on_progress(files_found, directory)` is
+    called at most every 100 ms, from the walking thread.
     """
     stack = [root]
     seen_dirs = set()
+    found = 0
+    last_report = 0.0
+
+    def checkpoint(directory: str) -> None:
+        nonlocal last_report
+        if cancel is not None and cancel.is_set():
+            raise ScanCancelled()
+        if on_progress is not None:
+            now = time.monotonic()
+            if now - last_report >= _REPORT_INTERVAL:
+                last_report = now
+                on_progress(found, directory)
+
     while stack:
         current = stack.pop()
+        checkpoint(current)
         try:
             with os.scandir(current) as it:
                 for entry in it:
@@ -39,6 +72,9 @@ def iter_entries(root: str, follow_symlinks: bool = False) -> Iterator[FileEntry
                         st = entry.stat(follow_symlinks=follow_symlinks)
                     except OSError:
                         continue
+                    found += 1
+                    if found % _CHECK_EVERY == 0:
+                        checkpoint(current)
                     yield FileEntry(
                         path=entry.path,
                         size=st.st_size,
@@ -52,8 +88,18 @@ def iter_entries(root: str, follow_symlinks: bool = False) -> Iterator[FileEntry
             continue
 
 
-def scan_entries(root: str, follow_symlinks: bool = False) -> list[FileEntry]:
-    return list(iter_entries(root, follow_symlinks=follow_symlinks))
+def scan_entries(
+    root: str,
+    follow_symlinks: bool = False,
+    cancel: Optional[threading.Event] = None,
+    on_progress: Optional[WalkProgressCb] = None,
+) -> list[FileEntry]:
+    entries = list(
+        iter_entries(root, follow_symlinks=follow_symlinks, cancel=cancel, on_progress=on_progress)
+    )
+    if on_progress is not None:
+        on_progress(len(entries), root)
+    return entries
 
 
 def list_files(root: str) -> list[str]:

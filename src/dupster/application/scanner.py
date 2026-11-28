@@ -27,13 +27,14 @@ reclaims 0 bytes and risks breaking OS or application placeholder files (e.g.
 """
 
 import asyncio
+import threading
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from dupster.domain.models import FileEntry
+from dupster.domain.models import FileEntry, ScanCancelled
 from dupster.infrastructure.device import default_workers, detect_device_type
 from dupster.infrastructure.filesystem import scan_entries
 from dupster.infrastructure.hashing import (
@@ -49,6 +50,9 @@ from dupster.infrastructure.hashing import (
 from dupster.infrastructure.safety import is_os_protected
 
 ProgressCb = Optional[Callable[[int, int], None]]
+# Called on the event loop while the tree is still being walked, with the number
+# of files found so far and the directory currently being read.
+WalkCb = Optional[Callable[[int, str], None]]
 
 # Digests survive across scans within a process. The TUI re-scans after every
 # delete, and without this each delete re-reads the entire tree.
@@ -108,23 +112,55 @@ class _Progress:
             self.resolve(self.total - self.done)
 
 
+def _raise_if_cancelled(cancel: Optional[threading.Event]) -> None:
+    if cancel is not None and cancel.is_set():
+        raise ScanCancelled()
+
+
+def _guarded(fn: Callable, cancel: Optional[threading.Event]) -> Callable:
+    """Make queued jobs bail out instantly once the scan is cancelled.
+
+    Up to `_CHUNK` jobs are queued at a time and `cancel_futures` only drops the
+    ones that have not started, so a job that is already running still has to
+    notice the flag itself.
+    """
+    if cancel is None:
+        return fn
+
+    def run(item):
+        if cancel.is_set():
+            raise ScanCancelled()
+        return fn(item)
+
+    return run
+
+
 async def _map_device(
     fn: Callable,
     entries: list,
     executor: ThreadPoolExecutor,
-    progress: Optional[_Progress] = None,
+    cancel: Optional[threading.Event] = None,
 ) -> list:
     """Run `fn` over `entries` on one device's pool, results paired with input.
 
     Work is submitted in bounded chunks so a tree with millions of files does
-    not materialise millions of futures at once.
+    not materialise millions of futures at once. The cancel flag is checked
+    between chunks.
     """
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
+    job = _guarded(fn, cancel)
     out = []
     for start in range(0, len(entries), _CHUNK):
+        _raise_if_cancelled(cancel)
         chunk = entries[start : start + _CHUNK]
-        futures = [loop.run_in_executor(executor, fn, item) for item in chunk]
-        for item, result in zip(chunk, await asyncio.gather(*futures)):
+        futures = [loop.run_in_executor(executor, job, item) for item in chunk]
+        try:
+            results = await asyncio.gather(*futures)
+        except BaseException:
+            for fut in futures:
+                fut.cancel()
+            raise
+        for item, result in zip(chunk, results):
             out.append((item, result))
     return out
 
@@ -140,6 +176,7 @@ async def _run_stage(
     fn: Callable,
     entries: list,
     device_plan: dict,
+    cancel: Optional[threading.Event] = None,
 ) -> list:
     """Fan `entries` out across every device, each with its own pool and order."""
     if not entries:
@@ -151,12 +188,56 @@ async def _run_stage(
         # physical layout order, which turns a random seek storm on a spinning
         # disk into a single sweep. It is harmless on flash.
         items = sorted(items, key=lambda e: e.ino)
-        with ThreadPoolExecutor(max_workers=plan["workers"]) as pool:
-            return await _map_device(fn, items, pool)
+        pool = ThreadPoolExecutor(max_workers=plan["workers"])
+        try:
+            return await _map_device(fn, items, pool, cancel)
+        finally:
+            # Never block on workers here: on cancel they unwind on their own
+            # (see _guarded), and waiting would freeze the event loop and the UI.
+            pool.shutdown(wait=False, cancel_futures=True)
 
     per_device = _by_device(entries)
-    results = await asyncio.gather(*[run_one(dev, items) for dev, items in per_device.items()])
+    results = await asyncio.gather(
+        *[run_one(dev, items) for dev, items in per_device.items()], return_exceptions=True
+    )
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
     return [pair for chunk in results for pair in chunk]
+
+
+async def _walk_tree(
+    folder: str,
+    follow_symlinks: bool,
+    cancel: threading.Event,
+    walk_cb: WalkCb,
+) -> list:
+    """Walk `folder` on a private thread, reporting progress back to the loop."""
+    loop = asyncio.get_running_loop()
+
+    def on_progress(found: int, directory: str) -> None:
+        if walk_cb is None:
+            return
+        try:
+            loop.call_soon_threadsafe(_call_walk_cb, walk_cb, found, directory)
+        except RuntimeError:
+            # The loop is already closed, nobody is listening any more.
+            pass
+
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dupster-walk")
+    try:
+        return await loop.run_in_executor(
+            pool, lambda: scan_entries(folder, follow_symlinks, cancel, on_progress)
+        )
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _call_walk_cb(cb: Callable[[int, str], None], found: int, directory: str) -> None:
+    try:
+        cb(found, directory)
+    except Exception:
+        pass
 
 
 def _bucket_key_size(entry: FileEntry) -> int:
@@ -182,15 +263,15 @@ def _collapse_inodes(entries: list) -> tuple:
     return list(reps.values()), dict(aliases)
 
 
-def _full_digest(entry: FileEntry) -> Optional[str]:
+def _full_digest(entry: FileEntry, cancel: Optional[threading.Event] = None) -> Optional[str]:
     key = entry.cache_key
     cached = _HASH_CACHE.get(key)
     if cached is not None:
         return cached
     if entry.is_zip:
-        digest = compute_zip_content_hash(entry.path)
+        digest = compute_zip_content_hash(entry.path, cancel=cancel)
     else:
-        digest = compute_file_hash(entry.path)
+        digest = compute_file_hash(entry.path, cancel=cancel)
     if digest is not None:
         if len(_HASH_CACHE) >= _CACHE_LIMIT:
             _HASH_CACHE.clear()
@@ -205,12 +286,41 @@ async def find_duplicates_detailed_async(
     min_size: int = 0,
     verify: bool = False,
     follow_symlinks: bool = False,
+    cancel: Optional[threading.Event] = None,
+    walk_cb: WalkCb = None,
 ) -> tuple:
-    """Find duplicates and report how the work was actually done."""
+    """Find duplicates and report how the work was actually done.
+
+    `walk_cb(files_found, directory)` reports live progress during the directory
+    walk, before the total is known. Setting `cancel` (or cancelling the awaiting
+    task) stops the walk and the hashing promptly; the scan then raises
+    ScanCancelled and worker threads unwind without being joined.
+    """
+    cancel = cancel if cancel is not None else threading.Event()
+    try:
+        return await _find_duplicates(
+            folder, progress_cb, workers, min_size, verify, follow_symlinks, cancel, walk_cb
+        )
+    except asyncio.CancelledError:
+        # The awaiting task was cancelled: tell the worker threads to stop too.
+        cancel.set()
+        raise
+
+
+async def _find_duplicates(
+    folder: str,
+    progress_cb: ProgressCb,
+    workers: Optional[int],
+    min_size: int,
+    verify: bool,
+    follow_symlinks: bool,
+    cancel: threading.Event,
+    walk_cb: WalkCb,
+) -> tuple:
     started = time.perf_counter()
     stats = ScanStats()
 
-    entries = await asyncio.to_thread(scan_entries, folder, follow_symlinks)
+    entries = await _walk_tree(folder, follow_symlinks, cancel, walk_cb)
     stats.files_seen = len(entries)
     progress = _Progress(progress_cb, len(entries))
 
@@ -317,7 +427,9 @@ async def find_duplicates_detailed_async(
         keyed[(e.size,)].append(e)
 
     if probeable:
-        head_results = await _run_stage(lambda e: compute_head_hash(e.path), probeable, device_plan)
+        head_results = await _run_stage(
+            lambda e: compute_head_hash(e.path), probeable, device_plan, cancel
+        )
         stats.bytes_read += len(probeable) * 4096
         head_groups: dict = defaultdict(list)
         for entry, digest in head_results:
@@ -345,7 +457,7 @@ async def find_duplicates_detailed_async(
             edge_entries = [e for _, e in edge_candidates]
             key_of = {id(e): k for k, e in edge_candidates}
             edge_results = await _run_stage(
-                lambda e: compute_edge_hash(e.path, e.size), edge_entries, device_plan
+                lambda e: compute_edge_hash(e.path, e.size), edge_entries, device_plan, cancel
             )
             stats.bytes_read += len(edge_entries) * 8192
             for entry, digest in edge_results:
@@ -370,7 +482,9 @@ async def find_duplicates_detailed_async(
     if finalists:
         cached_keys = {e.cache_key for e in finalists if e.cache_key in _HASH_CACHE}
         stats.cache_hits += len(cached_keys)
-        results = await _run_stage(_full_digest, finalists, device_plan)
+        results = await _run_stage(
+            lambda e: _full_digest(e, cancel), finalists, device_plan, cancel
+        )
         for entry, digest in results:
             stats.fully_hashed += 1
             if entry.cache_key not in cached_keys:
@@ -400,7 +514,8 @@ async def find_duplicates_detailed_async(
             if any(p in zip_paths for p in paths):
                 verified[h] = paths
                 continue
-            for i, group in enumerate(bytewise_split(paths)):
+            _raise_if_cancelled(cancel)
+            for i, group in enumerate(bytewise_split(paths, cancel=cancel)):
                 key = h if i == 0 else f"{h}#{i + 1}"
                 verified[key] = sorted(group)
         duplicates = {h: p for h, p in verified.items() if len(p) > 1}

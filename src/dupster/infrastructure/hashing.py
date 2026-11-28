@@ -2,8 +2,11 @@ import asyncio
 import hashlib
 import os
 import sys
+import threading
 import zipfile
 from typing import Optional
+
+from dupster.domain.models import ScanCancelled
 
 BLOCK_SIZE = 65536
 
@@ -50,19 +53,37 @@ def _advise_random(fd: int) -> None:
         pass
 
 
-def compute_file_hash(path: str, block_size: int = BLOCK_SIZE) -> Optional[str]:
+def _check_cancel(cancel: Optional[threading.Event]) -> None:
+    if cancel is not None and cancel.is_set():
+        raise ScanCancelled()
+
+
+def compute_file_hash(
+    path: str,
+    block_size: int = BLOCK_SIZE,
+    cancel: Optional[threading.Event] = None,
+) -> Optional[str]:
+    """SHA-256 of the whole file. Polls `cancel` between blocks, so a huge file
+    does not keep a worker thread alive after the scan was abandoned."""
     hasher = hashlib.sha256()
     try:
         with open(path, "rb") as f:
             _advise_sequential(f.fileno())
             for chunk in iter(lambda: f.read(block_size), b""):
+                _check_cancel(cancel)
                 hasher.update(chunk)
+    except ScanCancelled:
+        raise
     except Exception:
         return None
     return hasher.hexdigest()
 
 
-def compute_zip_content_hash(path: str, block_size: int = BLOCK_SIZE) -> Optional[str]:
+def compute_zip_content_hash(
+    path: str,
+    block_size: int = BLOCK_SIZE,
+    cancel: Optional[threading.Event] = None,
+) -> Optional[str]:
     hasher = hashlib.sha256()
     try:
         with zipfile.ZipFile(path, "r") as z:
@@ -70,7 +91,10 @@ def compute_zip_content_hash(path: str, block_size: int = BLOCK_SIZE) -> Optiona
             for name in names:
                 with z.open(name) as f:
                     for chunk in iter(lambda: f.read(block_size), b""):
+                        _check_cancel(cancel)
                         hasher.update(chunk)
+    except ScanCancelled:
+        raise
     except Exception:
         return None
     return hasher.hexdigest()
@@ -125,7 +149,9 @@ def compute_edge_hash(path: str, size: int, probe: int = PROBE_SIZE) -> Optional
     return h.hexdigest()
 
 
-def bytewise_split(paths: list, block: int = COMPARE_BLOCK) -> list:
+def bytewise_split(
+    paths: list, block: int = COMPARE_BLOCK, cancel: Optional[threading.Event] = None
+) -> list:
     """Split `paths` into groups that are byte-for-byte identical.
 
     This is the lockstep n-way comparison used by fdupes and jdupes: every
@@ -152,6 +178,7 @@ def bytewise_split(paths: list, block: int = COMPARE_BLOCK) -> list:
         pending = [list(handles.keys())] if len(handles) > 1 else []
         done = []
         while pending:
+            _check_cancel(cancel)
             next_pending = []
             for group in pending:
                 buckets: dict = {}
