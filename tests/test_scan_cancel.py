@@ -71,6 +71,9 @@ def test_walk_stops_mid_directory(monkeypatch, tmp_path):
 def test_walk_progress_is_throttled(monkeypatch, tmp_path):
     monkeypatch.setattr(filesystem, "_CHECK_EVERY", 1)
     monkeypatch.setattr(filesystem, "_REPORT_INTERVAL", 3600)
+    # A freshly booted machine (CI runners) has a small monotonic clock.
+    # The first report must still fire, and mid-walk ticks must stay suppressed.
+    monkeypatch.setattr(filesystem.time, "monotonic", lambda: 12.0)
     _make_tree(tmp_path, files=20)
     calls = []
 

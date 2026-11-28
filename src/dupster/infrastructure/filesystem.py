@@ -39,7 +39,11 @@ def iter_entries(
     stack = [root]
     seen_dirs = set()
     found = 0
-    last_report = 0.0
+    # None means "never reported". Initialising to 0.0 is wrong: monotonic()
+    # is time since boot, so on a machine that has been up longer than the
+    # interval the first checkpoint always fires, and on a freshly booted
+    # one (CI runners, typically) it can be suppressed for the whole walk.
+    last_report = None
 
     def checkpoint(directory: str) -> None:
         nonlocal last_report
@@ -47,7 +51,7 @@ def iter_entries(
             raise ScanCancelled()
         if on_progress is not None:
             now = time.monotonic()
-            if now - last_report >= _REPORT_INTERVAL:
+            if last_report is None or now - last_report >= _REPORT_INTERVAL:
                 last_report = now
                 on_progress(found, directory)
 
