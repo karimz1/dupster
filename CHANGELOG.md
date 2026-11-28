@@ -5,6 +5,15 @@ All notable changes to Dupster will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Standalone executables built with PyInstaller for Linux, macOS and Windows on both x86-64 and ARM64, so Dupster runs without a Python installation
+- `Standalone Binaries` workflow that builds all six targets with Python 3.15.2 on release tags, smoke tests `--help` and `--version` on every runner, and attaches the binaries and a `SHA256SUMS.txt` to the GitHub Release
+- The workflow can also be started manually and then uploads the binaries as workflow artifacts instead
+- `tools/build_binary.py` to build and smoke test the same executable locally
+- README section for downloading the binaries, including notes about unsigned binaries on macOS Gatekeeper and Windows SmartScreen
+
 ## [0.0.8] - 2026-09-12
 
 ### Added

@@ -1,0 +1,130 @@
+name: Standalone Binaries
+
+# Builds one PyInstaller executable per OS and CPU architecture.
+# - On a version tag the binaries are attached to the GitHub Release.
+# - On a manual run they are only uploaded as workflow artifacts, so the
+#   packaging can be tested without cutting a release.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "v*.*.*-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The standalone binaries bundle their own interpreter, so one Python
+  # version is enough here. Bump it when a newer stable release is available.
+  PYTHON_VERSION: "3.15.2"
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runner: ubuntu-22.04
+          - target: linux-arm64
+            runner: ubuntu-22.04-arm
+          - target: darwin-amd64
+            runner: macos-15-intel
+          - target: darwin-arm64
+            runner: macos-latest
+          - target: windows-amd64
+            runner: windows-latest
+          - target: windows-arm64
+            runner: windows-11-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install uv
+          uv sync --frozen --python "$(python -c 'import sys; print(sys.executable)')"
+          uv pip install pyinstaller
+
+      - name: Check asset name matches matrix target
+        shell: bash
+        run: |
+          NAME=$(uv run --no-sync python tools/build_binary.py --name-only)
+          echo "Asset name: $NAME"
+          case "$NAME" in
+            "dupster-${{ matrix.target }}"|"dupster-${{ matrix.target }}.exe") ;;
+            *) echo "Expected dupster-${{ matrix.target }}[.exe] but got $NAME"; exit 1 ;;
+          esac
+          echo "ASSET_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Build standalone executable
+        shell: bash
+        run: uv run --no-sync python tools/build_binary.py
+
+      - name: Smoke test (--help and --version)
+        shell: bash
+        run: uv run --no-sync python tools/build_binary.py --smoke-only
+
+      - name: Upload binary as workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ASSET_NAME }}
+          path: dist/${{ env.ASSET_NAME }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Attach binaries to GitHub Release
+    needs: build
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all binaries
+        uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Create checksums
+        working-directory: assets
+        run: |
+          sha256sum dupster-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # The "Homebrew Release" workflow creates the GitHub Release for the same
+      # tag, so wait for it instead of racing it with a second release.
+      - name: Wait for the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          for attempt in $(seq 1 60); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "Release $TAG found."
+              exit 0
+            fi
+            echo "Release $TAG not found yet (attempt $attempt/60), waiting 30s..."
+            sleep 30
+          done
+          echo "Release $TAG was not created within 30 minutes."
+          exit 1
+
+      - name: Upload binaries to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" assets/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -70,7 +70,33 @@ brew tap karimz1/dupster
 brew install karimz1/dupster/dupster-cli
 ```
 
+**Standalone binary**
+
+Every [release](https://github.com/karimz1/dupster/releases/latest) ships a single executable per platform that bundles its own Python runtime, so you do not need Python installed.
+
+| Platform | x86-64 (Intel / AMD) | ARM64 |
+| --- | --- | --- |
+| Linux | `dupster-linux-amd64` | `dupster-linux-arm64` |
+| macOS | `dupster-darwin-amd64` | `dupster-darwin-arm64` (Apple Silicon) |
+| Windows | `dupster-windows-amd64.exe` | `dupster-windows-arm64.exe` |
+
+Download the file that matches your system, make it executable on Linux and macOS, and run it.
+
+```bash
+chmod +x dupster-linux-amd64
+./dupster-linux-amd64 ~/Downloads
+```
+
+A `SHA256SUMS.txt` file is attached to each release if you want to verify the download.
+
+The binaries are not code signed yet, so your OS may warn you the first time you run one:
+
+- **macOS:** Gatekeeper blocks files downloaded in a browser. Run `xattr -d com.apple.quarantine ./dupster-darwin-arm64` once, or allow it under System Settings > Privacy & Security.
+- **Windows:** SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. Windows is new in the standalone binaries, so please report anything odd.
+
 **From source**
+
+Requires Python 3.9 or newer.
 
 ```bash
 git clone https://github.com/karimz1/dupster.git
@@ -178,6 +204,16 @@ uv run tools/benchmark.py --generate temp/bench --files 8000
 ```
 
 The scanner tests compare the staged pipeline against a brute-force reference over generated adversarial trees.
+
+To build a standalone executable for your own machine, the same way the release workflow does:
+
+```bash
+uv sync --extra dev
+uv pip install pyinstaller
+uv run --no-sync python tools/build_binary.py
+```
+
+The result is written to `dist/` as `dupster-<os>-<arch>`. The [Standalone Binaries](.github/workflows/standalone-binaries.yml) workflow builds all six targets on release tags, and can also be started by hand from the Actions tab to try the packaging without a release.
 
 Thanks to everyone trying, packaging, starring, and sharing Dupster.
 
