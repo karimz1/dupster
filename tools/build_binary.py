@@ -173,7 +173,8 @@ def smoke_test(binary: Path) -> None:
     if "Developed by Karim Zouine" not in startup_output or "Terminal usage" not in startup_output:
         raise SystemExit("Starting without arguments did not show the startup guide")
     with tempfile.TemporaryDirectory() as temp_dir:
-        folder = Path(temp_dir)
+        # macOS exposes its temporary directory through the protected /var alias.
+        folder = Path(temp_dir).resolve()
         for name in ("first.txt", "second.txt"):
             (folder / name).write_bytes(b"duplicate")
         report = folder / "duplicates.json"
