@@ -14,17 +14,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version-file: .python-version
           cache: 'pip'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install uv
-          uv sync --extra dev --python 3.11
+          uv sync --extra dev
 
       - name: Run test suite
         run: uv run pytest -v
@@ -139,17 +139,18 @@ jobs:
           SHA256=$(sha256sum source.tar.gz | awk '{print $1}')
           echo "sha256=$SHA256" >> $GITHUB_OUTPUT
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version-file: .python-version
           cache: 'pip'
 
       - name: Install homebrew-pypi-poet and dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install uv
-          uv pip install --system homebrew-pypi-poet .
+          # homebrew-pypi-poet still imports pkg_resources, which setuptools 81+ no longer ships.
+          uv pip install --system homebrew-pypi-poet "setuptools<81" .
 
       - name: Generate Python resource blocks
         id: poet
@@ -184,7 +185,7 @@ jobs:
             license "Apache-2.0"
             version "${{ steps.vars.outputs.version }}"
 
-            depends_on "python@3.11"
+            depends_on "python@3.15"
 
           ${{ steps.poet.outputs.resources }}
 

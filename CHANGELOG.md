@@ -8,10 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Standalone executables built with PyInstaller for Linux, macOS and Windows on both x86-64 and ARM64, so Dupster runs without a Python installation
+- `Standalone Binaries` workflow that builds all six targets with the Python version in `.python-version` on release tags, smoke tests `--help` and `--version` on every runner, and attaches the binaries and a `SHA256SUMS.txt` to the GitHub Release
+- The workflow can also be started manually or from a packaging pull request, and then uploads the binaries as workflow artifacts instead
+- `tools/build_binary.py` to build and smoke test the same executable locally
+- README section for downloading the binaries, including notes about unsigned binaries on macOS Gatekeeper and Windows SmartScreen
 - Live feedback while Dupster walks the folder tree: a running file count, the directory being read and an indeterminate progress bar, with the scan root shown as `~` when it is your home folder
 
 ### Changed
 - CI lint, tests and the install check now run on a single Python version (3.15.2, from `.python-version`) on Ubuntu and macOS
+- The project now requires Python 3.15 or newer
+- The Homebrew release workflow and formula now use Python 3.15 (`python@3.15`), and the dev container uses the 3.15 image
 
 ### Fixed
 - Quitting during a scan no longer leaves the terminal hanging or prints a `KeyboardInterrupt` traceback from `threading._shutdown`; the scan is cancelled and its worker threads stop at the next checkpoint (#5)
