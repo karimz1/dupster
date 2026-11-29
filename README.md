@@ -16,7 +16,7 @@ Use it to scan folders, review duplicate files, copy full file paths, open files
 
 [![CI](https://github.com/karimz1/dupster/actions/workflows/ci.yml/badge.svg)](https://github.com/karimz1/dupster/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python](https://img.shields.io/badge/python-3.15+-blue.svg)](https://www.python.org/downloads/)
+[![Standalone binaries for Windows, macOS, and Linux](https://img.shields.io/badge/Binaries-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/karimz1/dupster/releases/latest)
 [![Release](https://img.shields.io/github/v/release/karimz1/dupster)](https://github.com/karimz1/dupster/releases)
 [![Homebrew](https://img.shields.io/badge/Homebrew-official%20tap-orange.svg)](https://github.com/karimz1/homebrew-tap)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-pink.svg)](https://github.com/sponsors/karimz1)
