@@ -15,7 +15,7 @@ try {
     & $uvPath sync --frozen --inexact
     if ($LASTEXITCODE -ne 0) { throw 'Could not set up the Python build environment.' }
 
-    & $uvPath pip install pyinstaller
+    & $uvPath pip install --python .venv/Scripts/python.exe pyinstaller
     if ($LASTEXITCODE -ne 0) { throw 'Could not install PyInstaller.' }
 
     & $uvPath run --no-sync python tools/build_binary.py

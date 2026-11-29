@@ -79,7 +79,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:UV_PYTHON = (Get-Command python -CommandType Application).Source
+          $env:UV_PYTHON = python -c "import sys; print(sys.executable)"
           ./build.ps1
 
       - name: Build Linux or macOS executable

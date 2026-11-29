@@ -9,5 +9,5 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 uv sync --frozen --inexact
-uv pip install pyinstaller
+uv pip install --python .venv/bin/python pyinstaller
 uv run --no-sync python tools/build_binary.py
