@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 
-# The Python version used by every job lives in .python-version.
+# Use the Python 3.15 patch version pinned in .python-version.
 
 jobs:
   lint:
@@ -26,13 +26,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install uv
-          uv sync --extra dev
+          uv sync --python "$(command -v python)" --extra dev
 
       - name: Check code formatting with Black
-        run: uv run black --check .
+        run: uv run --no-sync black --check .
 
       - name: Lint with Ruff
-        run: uv run ruff check .
+        run: uv run --no-sync ruff check .
 
   test:
     name: Test (${{ matrix.os }})
@@ -56,10 +56,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install uv
-          uv sync --extra dev
+          uv sync --python "$(command -v python)" --extra dev
 
       - name: Run tests
-        run: uv run pytest -v
+        run: uv run --no-sync pytest -v
 
   install-test:
     name: Test Package Installation
@@ -78,10 +78,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install uv
-          uv sync
+          uv sync --python "$(command -v python)"
 
       - name: Test CLI help
-        run: uv run dupster --help
+        run: uv run --no-sync dupster --help
 
       - name: Test CLI version
-        run: uv run dupster --version
+        run: uv run --no-sync dupster --version

@@ -1,12 +1,17 @@
+import asyncio
 import os
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Optional
 
 import typer
 
 from dupster import __version__
+from dupster.application.planner import groups_from_hash_map
+from dupster.application.report import export_duplicates
+from dupster.application.scanner import find_duplicates_detailed_async
 from dupster.ui.tui.app import BRAND_NAME, GITHUB_URL, DupsterApp
 
 CLI_HELP = f"{BRAND_NAME} - Interactive TUI to find and manage duplicate files."
@@ -15,17 +20,18 @@ CLI_EPILOG = f"Star me on GitHub: {GITHUB_URL}"
 # How long to let scan threads wind down after quitting before giving up on them.
 WORKER_GRACE_SECONDS = 1.0
 
-cli = typer.Typer(
-    help=CLI_HELP,
-    epilog=CLI_EPILOG,
-    add_completion=False,
-)
+cli = typer.Typer(add_completion=False)
+
+
+def about_text(*, short_repo: bool = False) -> str:
+    repo = GITHUB_URL.removeprefix("https://") if short_repo else GITHUB_URL
+    return f"{BRAND_NAME}\nVersion {__version__}\nDeveloped by Karim Zouine\n{repo}\nApache-2.0"
 
 
 def version_callback(value: bool):
     """Display version and exit."""
     if value:
-        typer.echo(f"{BRAND_NAME}\nVersion {__version__}\n{GITHUB_URL}")
+        typer.echo(about_text())
         raise typer.Exit()
 
 
@@ -51,9 +57,8 @@ def _settle_workers(exit_code: int, grace: float = WORKER_GRACE_SECONDS) -> None
         os._exit(exit_code)
 
 
-@cli.callback(invoke_without_command=True)
+@cli.command(help=CLI_HELP, epilog=CLI_EPILOG)
 def main(
-    ctx: typer.Context,
     folder: Optional[str] = typer.Argument(None, help="Folder to scan", metavar="FOLDER"),
     version: Optional[bool] = typer.Option(
         None,
@@ -85,7 +90,36 @@ def main(
         "--follow-symlinks",
         help="Follow symlinks. Off by default so a link is never mistaken for a real copy.",
     ),
+    export_json: Optional[Path] = typer.Option(
+        None, "--export-json", help="Scan and export duplicate groups to a new JSON file."
+    ),
 ):
+    if export_json is not None:
+        root = Path(folder or "~").expanduser().absolute()
+        if not root.is_dir():
+            raise typer.BadParameter(f"Not a directory: {root}", param_hint="FOLDER")
+        try:
+            matches, stats, sizes = asyncio.run(
+                find_duplicates_detailed_async(
+                    str(root),
+                    workers=workers,
+                    min_size=min_size,
+                    verify=verify,
+                    follow_symlinks=follow_symlinks,
+                )
+            )
+            destination = export_duplicates(
+                export_json, str(root), groups_from_hash_map(matches, sizes), stats
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            typer.echo(f"Export failed: {exc}", err=True)
+            raise typer.Exit(1) from exc
+        except KeyboardInterrupt:
+            _settle_workers(130)
+            raise typer.Exit(130) from None
+        typer.echo(f"Exported {len(matches)} duplicate groups to {destination}")
+        return
+
     app = DupsterApp(
         folder=folder,
         workers=workers,

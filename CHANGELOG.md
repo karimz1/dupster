@@ -7,23 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 ### Added
-- Standalone executables built with PyInstaller for Linux, macOS and Windows on both x86-64 and ARM64, so Dupster runs without a Python installation
-- `Standalone Binaries` workflow that builds all six targets with the Python version in `.python-version` on release tags, smoke tests `--help` and `--version` on every runner, and attaches the binaries and a `SHA256SUMS.txt` to the GitHub Release
-- The workflow can also be started manually or from a packaging pull request, and then uploads the binaries as workflow artifacts instead
-- `tools/build_binary.py` to build and smoke test the same executable locally
-- README section for downloading the binaries, including notes about unsigned binaries on macOS Gatekeeper and Windows SmartScreen
-- Live feedback while Dupster walks the folder tree: a running file count, the directory being read and an indeterminate progress bar, with the scan root shown as `~` when it is your home folder
+- Export duplicate groups as JSON with `--export-json` or by pressing `e` after a scan in the TUI.
+- Standalone Windows executables include the Dupster icon, version information, and a folder prompt.
+- `build.ps1` for Windows and `build.sh` for macOS and Linux build and smoke-test the same executables as GitHub Actions.
 
 ### Changed
-- CI lint, tests and the install check now run on a single Python version (3.15.2, from `.python-version`) on Ubuntu and macOS
-- The project now requires Python 3.15 or newer
-- The Homebrew release workflow and formula now use Python 3.15 (`python@3.15`), and the dev container uses the 3.15 image
+- Homebrew uses `karimz1/tap/dupster-cli` and installs the matching release binary with Python bundled.
+- GitHub releases go public after all six executables and their SHA-256 checksums upload successfully.
+- Source installs and builds require Python 3.15 or newer. Local builds and CI use the patch version pinned in `.python-version`.
 
 ### Fixed
-- Quitting during a scan no longer leaves the terminal hanging or prints a `KeyboardInterrupt` traceback from `threading._shutdown`; the scan is cancelled and its worker threads stop at the next checkpoint (#5)
-- `Ctrl+C` now exits with status 130
-- Pressing `s` to rescan no longer blocks the UI, so `q` keeps working while a scan runs
+- The right-hand result list shows full absolute paths and wraps long paths.
+- The scan summary displays its text without literal formatting tags.
+- The package, CLI and executable all report the same version.
+
+## [0.0.9]
+
+### Added
+- Standalone executables for Linux, macOS, and Windows on x86-64 and ARM64.
+- Live file counts and an indeterminate progress bar while walking the scan folder.
+
+### Fixed
+- Rescanning keeps the UI responsive, and quitting cancels the scan. `Ctrl+C` exits with status 130.
 
 ## [0.0.8] - 2026-09-12
 

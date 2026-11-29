@@ -26,6 +26,7 @@ from textual.timer import Timer
 from textual.widgets import (
     DataTable,
     Footer,
+    Input,
     ListItem,
     ListView,
     ProgressBar,
@@ -38,7 +39,8 @@ from dupster.application.planner import (
     groups_from_hash_map,
     total_reclaim_bytes,
 )
-from dupster.application.scanner import find_duplicates_detailed_async
+from dupster.application.report import export_duplicates
+from dupster.application.scanner import ScanStats, find_duplicates_detailed_async
 from dupster.domain.models import DuplicateGroup, ScanCancelled
 from dupster.infrastructure.filesystem import get_size, open_file
 from dupster.utils.formatting import human_size
@@ -210,6 +212,7 @@ class ShortcutHelpPanel(Vertical):
                     "Act",
                     [
                         ("c", "Copy full path"),
+                        ("e", "Export results as JSON"),
                         ("o", "Open selected file"),
                         ("i", "Delete duplicates in group"),
                         ("d", "Delete duplicates in all groups"),
@@ -396,6 +399,54 @@ class ConfirmBulkDelete(Message):
         super().__init__()
         self.confirmed = confirmed
         self.plan = plan
+
+
+class ExportResultsModal(ModalScreen[None]):
+    DEFAULT_CSS = """
+    ExportResultsModal {
+        align: center middle;
+        background: $background 65%;
+    }
+    ExportResultsModal > Vertical {
+        width: 64;
+        max-width: 100%;
+        height: auto;
+        padding: 1 2;
+        border: round $primary;
+        background: $surface;
+    }
+    """
+    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+
+    def __init__(self, root: str, groups: list[DuplicateGroup], stats: ScanStats):
+        super().__init__()
+        self.root = root
+        self.groups = groups
+        self.stats = stats
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Static("Export duplicate groups as JSON")
+            yield Input(value="duplicates.json", id="export-path")
+            yield Static("Enter to save • Esc to cancel")
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        if not event.value:
+            self.notify("Enter a destination path.", severity="warning")
+            return
+        try:
+            destination = export_duplicates(Path(event.value), self.root, self.groups, self.stats)
+        except FileExistsError:
+            self.notify("That file already exists. Choose a new path.", severity="error")
+            return
+        except (OSError, RuntimeError, ValueError) as exc:
+            self.notify(f"Export failed: {exc}", severity="error")
+            return
+        self.dismiss()
+        self.app.notify(f"Exported {len(self.groups)} duplicate groups to {destination}")
+
+    def action_cancel(self) -> None:
+        self.dismiss()
 
 
 class ConfirmDeleteModal(ModalScreen[bool]):
@@ -1051,6 +1102,7 @@ class DupsterApp(App):
         Binding("s", "scan", "Scan"),
         Binding("o", "open_selected", "Open"),
         Binding("c", "copy_selected_path", "Copy Path"),
+        Binding("e", "export_results", "Export JSON"),
         Binding("i", "delete_duplicates_in_group", "Delete Duplicates in Group"),
         Binding("d", "bulk_delete_preview", "Delete All Duplicates"),
         Binding("g", "jump_top", "Jump to Top"),
@@ -1369,24 +1421,17 @@ class DupsterApp(App):
     def _file_panel(self, index: int, path: str) -> Text:
         base = os.path.basename(path)
         size = human_size(get_size(path))
-        if self._compact_groups:
-            return Text.assemble(
-                (f"{index + 1:02d}", self._style("primary", "#38bdf8", "bold")),
-                ("  ", ""),
-                (base, self._style("foreground", "#f8fafc", "bold")),
-                ("  ", ""),
-                (size, self._style("success", "#34d399")),
-                ("  ", ""),
-                (self._display_path(path, 72), "dim"),
-            )
+        full_path = os.path.abspath(path)
         return Text.assemble(
             (f"{index + 1:02d}", self._style("primary", "#38bdf8", "bold")),
             ("  ", ""),
             (base, self._style("foreground", "#f8fafc", "bold")),
-            ("     ", ""),
+            "  " if self._compact_groups else "     ",
             (size, self._style("success", "#34d399")),
-            ("\n"),
-            (self._display_path(path), "dim"),
+            "  " if self._compact_groups else "\n",
+            (full_path, "dim"),
+            overflow="fold",
+            no_wrap=False,
         )
 
     def on_mount(self) -> None:
@@ -1485,6 +1530,11 @@ class DupsterApp(App):
             if "maximize" not in cmd.title.lower():
                 yield cmd
         yield SystemCommand(
+            "Export Results as JSON",
+            "Save the current scan results to a JSON file",
+            self.action_export_results,
+        )
+        yield SystemCommand(
             "Copy Full Path",
             "Copy the selected duplicate file path",
             self.action_copy_selected_path,
@@ -1537,9 +1587,9 @@ class DupsterApp(App):
         avoided = st.files_seen - st.fully_hashed
         devices = ", ".join(sorted({d["type"] for d in st.devices.values()})) or "unknown"
         return (
-            f"\n[dim]Scanned {st.files_seen:,} files in {st.elapsed:.2f}s  •  "
+            f"\nScanned {st.files_seen:,} files in {st.elapsed:.2f}s  •  "
             f"read {human_size(st.bytes_read)}  •  "
-            f"{avoided:,} skipped without a full read  •  {devices}[/dim]"
+            f"{avoided:,} skipped without a full read  •  {devices}"
         )
 
     def _update_summary(self) -> None:
@@ -1578,6 +1628,15 @@ class DupsterApp(App):
         task = self._scan_task
         if task is not None and not task.done():
             task.cancel()
+
+    def action_export_results(self) -> None:
+        if self._scan_task is not None and not self._scan_task.done():
+            self.notify("Wait for the scan to finish before exporting.", severity="warning")
+            return
+        if self.last_stats is None:
+            self.notify("Run a scan before exporting.", severity="warning")
+            return
+        self.push_screen(ExportResultsModal(self._scan_root_path(), self.groups, self.last_stats))
 
     def action_scan(self) -> None:
         """Start a scan in the background, replacing one that is still running.

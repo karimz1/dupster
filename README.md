@@ -18,7 +18,8 @@ Use it to scan folders, review duplicate files, copy full file paths, open files
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python](https://img.shields.io/badge/python-3.15+-blue.svg)](https://www.python.org/downloads/)
 [![Release](https://img.shields.io/github/v/release/karimz1/dupster)](https://github.com/karimz1/dupster/releases)
-[![Homebrew](https://img.shields.io/badge/Homebrew-official%20tap-orange.svg)](https://github.com/karimz1/homebrew-dupster)
+[![GitHub release downloads](https://img.shields.io/github/downloads/karimz1/dupster/total)](https://github.com/karimz1/dupster/releases)
+[![Homebrew](https://img.shields.io/badge/Homebrew-official%20tap-orange.svg)](https://github.com/karimz1/homebrew-tap)
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-pink.svg)](https://github.com/sponsors/karimz1)
 
 <p>
@@ -63,11 +64,20 @@ I also wanted a duplicate file finder that does not make you memorize flags just
 
 ### Install
 
-**Homebrew is recommended** because it fetches the official build from the Dupster tap.
+**Homebrew** installs the matching release binary with Python bundled.
 
 ```bash
-brew tap karimz1/dupster
-brew install karimz1/dupster/dupster-cli
+brew tap karimz1/tap
+brew install karimz1/tap/dupster-cli
+```
+
+If you installed Dupster from the previous `karimz1/dupster` tap, switch once:
+
+```bash
+brew tap karimz1/tap
+brew info karimz1/tap/dupster-cli
+brew uninstall karimz1/dupster/dupster-cli
+brew install karimz1/tap/dupster-cli
 ```
 
 **Standalone binary**
@@ -80,12 +90,7 @@ Every [release](https://github.com/karimz1/dupster/releases/latest) ships a sing
 | macOS | `dupster-darwin-amd64` | `dupster-darwin-arm64` (Apple Silicon) |
 | Windows | `dupster-windows-amd64.exe` | `dupster-windows-arm64.exe` |
 
-Download the file that matches your system, make it executable on Linux and macOS, and run it.
-
-```bash
-chmod +x dupster-linux-amd64
-./dupster-linux-amd64 ~/Downloads
-```
+Download the file that matches your system. Double-click the Windows EXE, enter a folder path, and press Enter to scan. Press `q` while the folder field is empty to quit immediately. You can also run the executable from the terminal using the examples below.
 
 A `SHA256SUMS.txt` file is attached to each release if you want to verify the download.
 
@@ -104,7 +109,26 @@ cd dupster
 pip install .
 ```
 
-### Usage
+### Terminal usage
+
+**Windows standalone (PowerShell)**
+
+```powershell
+.\dupster-windows-amd64.exe "$env:USERPROFILE\Downloads"
+.\dupster-windows-amd64.exe --help
+```
+
+**Linux and macOS standalone**
+
+Use the downloaded filename in place of `dupster-linux-amd64` if yours differs.
+
+```bash
+chmod +x dupster-linux-amd64
+./dupster-linux-amd64 ~/Downloads
+./dupster-linux-amd64 --help
+```
+
+**Installed CLI**
 
 ```bash
 dupster ~/Downloads
@@ -112,9 +136,10 @@ dupster ~/Pictures --verify
 dupster /mnt/backup --workers 1
 dupster ~/src --min-size 1048576
 dupster ~/src --follow-symlinks
+dupster --help
 ```
 
-Useful controls:
+### TUI controls
 
 - `s`: scan again.
 - `?`: show or hide the right-side help and keys panel.
@@ -126,11 +151,22 @@ Useful controls:
 - `v`: toggle between the default compact rows and detailed rows for duplicate groups and files.
 - `o`: open selected file.
 - `c`: copy selected file's full path.
+- `e`: export the completed scan as JSON. You can also find **Export Results as JSON** with `ctrl+p`.
 - `i`: choose one file to keep, then preview deleting duplicates in the selected group.
 - `d`: preview deleting duplicates across all groups, keeping one file per group.
 - `q`: quit.
 
 The footer stays compact by default with the most useful controls. Press `?` to open the right-side help and keys panel. The footer also shows the version and a clickable `karimz1/dupster` GitHub button when there is enough terminal space.
+
+### Export scan results
+
+Run a scan and save the results without opening the TUI:
+
+```bash
+dupster ~/Downloads --export-json duplicates.json
+```
+
+In the TUI, press `e` after a scan, enter a destination path, and press Enter. Both methods create the same report with the scan root, file and group counts, SHA-256 hashes, group sizes in bytes, and absolute file paths. Pick a new filename if the destination already exists.
 
 ------
 
@@ -196,6 +232,8 @@ SSD and NVMe drives get concurrent reads. Spinning disks get a single ordered re
 
 ### Development
 
+Development and builds require Python 3.15 or newer. The repository and GitHub Actions use the exact version pinned in [`.python-version`](.python-version). If it's missing locally, `uv sync` can download it.
+
 ```bash
 uv sync --extra dev
 uv run pytest -v
@@ -205,15 +243,29 @@ uv run tools/benchmark.py --generate temp/bench --files 8000
 
 The scanner tests compare the staged pipeline against a brute-force reference over generated adversarial trees.
 
-To build a standalone executable for your own machine, the same way the release workflow does:
+To build a standalone executable, use Python 3.15 or newer with PyInstaller. The finished executable bundles Python.
 
-```bash
-uv sync --extra dev
-uv pip install pyinstaller
-uv run --no-sync python tools/build_binary.py
+On Windows, run this from the repository root in PowerShell with `uv` installed:
+
+```powershell
+.\build.ps1
 ```
 
-The result is written to `dist/` as `dupster-<os>-<arch>`. The [Standalone Binaries](.github/workflows/standalone-binaries.yml) workflow builds all six targets on release tags, and can also be started by hand from the Actions tab to try the packaging without a release.
+The script sets up the pinned Python version, installs PyInstaller, and builds and smoke-tests the EXE in `dist\`.
+
+If your PowerShell execution policy blocks the script, run it with a policy override for this invocation:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+On Linux and macOS, run this from the repository root with `uv` installed:
+
+```bash
+bash build.sh
+```
+
+The result is written to `dist/` as `dupster-<os>-<arch>`. The [Standalone Binaries](.github/workflows/standalone-binaries.yml) workflow uses these same scripts to build all six targets on release tags. Run it manually from the Actions tab to try the packaging.
 
 Thanks to everyone trying, packaging, starring, and sharing Dupster.
 

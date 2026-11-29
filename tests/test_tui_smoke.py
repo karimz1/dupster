@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,54 @@ def test_tui_lists_groups_and_shows_hash_in_header(dupe_dataset):
             assert g is not None and isinstance(g.hash, str) and len(g.hash) == 64
 
     asyncio.run(_run())
+
+
+@pytest.mark.parametrize("compact", [True, False])
+def test_tui_wraps_full_file_path_in_right_pane(tmp_path, compact):
+    for name in ("first", "second"):
+        directory = tmp_path / (name + "-long-directory" * 5)
+        directory.mkdir()
+        (directory / "duplicate.txt").write_bytes(b"identical")
+
+    async def _run():
+        app = DupsterApp(folder=str(tmp_path))
+        app._compact_groups = compact
+        async with app.run_test(headless=True, size=(100, 30)) as pilot:
+            await pilot_mod.wait_for_idle()
+            await pilot.press("l")
+            await pilot_mod.wait_for_idle()
+            group = app._selected_group()
+            assert group is not None
+            rows = list(app.query("#files .file-card"))
+            assert len(rows) == len(group.files) == 2
+            for row, path in zip(rows, group.files):
+                assert row.renderable.plain.endswith(str(Path(path).absolute()))
+                assert row.content_size.height > (1 if compact else 2)
+
+    asyncio.run(_run())
+
+
+def test_tui_exports_completed_scan(tmp_path):
+    root = tmp_path / "scan"
+    root.mkdir()
+    _make_dupes(root)
+    destination = tmp_path / "duplicates.json"
+
+    async def _run():
+        app = DupsterApp(folder=str(root))
+        async with app.run_test(headless=True) as pilot:
+            await pilot_mod.wait_for_idle()
+            await pilot.press("e")
+            path_input = app.screen.query_one("#export-path", widgets.Input)
+            path_input.value = str(destination)
+            await pilot.press("enter")
+            assert not list(app.screen.query("#export-path"))
+
+    asyncio.run(_run())
+    report = json.loads(destination.read_text(encoding="utf-8"))
+    assert report["scan_root"] == str(root)
+    assert report["duplicate_group_count"] == 1
+    assert report["groups"][0]["paths"] == [str(root / "g1/a.txt"), str(root / "g2/b.txt")]
 
 
 def test_tui_bulk_delete_preview_modal_open_and_close(dupe_dataset):

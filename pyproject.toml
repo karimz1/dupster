@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dupster-cli"
-version = "0.0.8"
+version = "0.1.0"
 description = "Modern CLI to find and clean up duplicate files with an interactive TUI"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -29,6 +29,7 @@ classifiers = [
     "Topic :: System :: Filesystems",
     "Topic :: Utilities",
 ]
+# Minimum Python version for installing from source and building Dupster.
 requires-python = ">=3.15"
 dependencies = [
     "rich>=13.0,<14.0",

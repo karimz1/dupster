@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a standalone Dupster executable with PyInstaller.
+"""Build a standalone Dupster executable with Python 3.15+ and PyInstaller.
 
     uv pip install pyinstaller
     python tools/build_binary.py
@@ -14,9 +14,12 @@ workflow, so a local build matches what gets published.
 """
 
 import argparse
+import json
 import platform
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +55,48 @@ def read_version() -> str:
     raise SystemExit("Could not read __version__ from src/dupster/__init__.py")
 
 
+def windows_version_file() -> Path:
+    import tomllib
+
+    with (ROOT / "pyproject.toml").open("rb") as config:
+        project = tomllib.load(config)["project"]
+    version = read_version()
+    version_prefix = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
+    if version_prefix is None:
+        raise SystemExit(f"Expected a major.minor.patch version, got {version!r}")
+    major, minor, patch = map(int, version_prefix.groups())
+    numeric_version = (major, minor, patch, 0)
+    properties = {
+        "CompanyName": project["authors"][0]["name"],
+        "FileDescription": project["description"],
+        "FileVersion": version,
+        "OriginalFilename": target_name(),
+        "ProductName": "Dupster",
+        "ProductVersion": version,
+        "Comments": project["urls"]["Homepage"],
+    }
+    strings = ",\n".join(
+        f"        StringStruct({key!r}, {value!r})" for key, value in properties.items()
+    )
+    WORK.mkdir(parents=True, exist_ok=True)
+    resource = WORK / "windows-version.txt"
+    resource.write_text(
+        f"""VSVersionInfo(
+    ffi=FixedFileInfo(filevers={numeric_version!r}, prodvers={numeric_version!r},
+                      mask=0x3f, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
+    kids=[
+        StringFileInfo([StringTable("040904B0", [
+{strings}
+        ])]),
+        VarFileInfo([VarStruct("Translation", [1033, 1200])])
+    ]
+)
+""",
+        encoding="utf-8",
+    )
+    return resource
+
+
 def build() -> Path:
     name = target_name()
     # PyInstaller appends .exe on Windows itself.
@@ -79,8 +124,17 @@ def build() -> Path:
         str(WORK),
         "--specpath",
         str(WORK),
-        str(ENTRY),
     ]
+    if sys.platform == "win32":
+        command.extend(
+            [
+                "--icon",
+                str(ROOT / "images" / "dupster.ico"),
+                "--version-file",
+                str(windows_version_file()),
+            ]
+        )
+    command.append(str(ENTRY))
     print("+", " ".join(command), flush=True)
     subprocess.run(command, check=True)
     binary = DIST / name
@@ -115,10 +169,24 @@ def smoke_test(binary: Path) -> None:
     expected = read_version()
     if expected not in version_output:
         raise SystemExit(f"--version printed {version_output!r}, expected {expected}")
+    startup_output = run(binary)
+    if "Developed by Karim Zouine" not in startup_output or "Terminal usage" not in startup_output:
+        raise SystemExit("Starting without arguments did not show the startup guide")
+    with tempfile.TemporaryDirectory() as temp_dir:
+        folder = Path(temp_dir)
+        for name in ("first.txt", "second.txt"):
+            (folder / name).write_bytes(b"duplicate")
+        report = folder / "duplicates.json"
+        run(binary, str(folder), "--export-json", str(report))
+        if json.loads(report.read_text(encoding="utf-8"))["duplicate_group_count"] != 1:
+            raise SystemExit("The JSON export did not include the duplicate group")
     print(f"Smoke test passed for {binary.name} (version {expected})", flush=True)
 
 
 def main() -> None:
+    if sys.version_info < (3, 15):
+        raise SystemExit("Building Dupster requires Python 3.15 or newer.")
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--smoke-only", action="store_true", help="skip the build, test dist/")
     parser.add_argument("--name-only", action="store_true", help="print the asset name and exit")
