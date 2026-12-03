@@ -22,6 +22,27 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 
+def demo_release_feed():
+    """Pretend GitHub has a newer release, so the update banner can be shown."""
+    import json
+
+    from dupster import __version__
+    from dupster.application.updates import RELEASES_API, parse_version
+
+    v = parse_version(__version__)
+    newer = f"v{v.major}.{v.minor + 1}.0"
+    payload = [
+        {
+            "tag_name": newer,
+            "prerelease": False,
+            "draft": False,
+            "html_url": f"https://github.com/karimz1/dupster/releases/tag/{newer}",
+            "assets": [],
+        }
+    ]
+    return lambda url: json.dumps(payload).encode() if url == RELEASES_API else b""
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("demo", type=Path, help="Demo home made by generate_gui_demo.py")
@@ -53,6 +74,9 @@ def main() -> None:
     )
     settings.setValue("theme", "light")
     controller = Controller(settings=settings)
+    controller.open_url = lambda url: None
+    controller.open_trash_fn = lambda: True
+    controller.updater.fetch = demo_release_feed()
     engine = create_engine(controller)
     window = engine.rootObjects()[0]
     window.setProperty("width", args.width)
@@ -102,48 +126,70 @@ def main() -> None:
     wait_for(lambda: controller.page == "results")
     controller._clock.stop()
 
-    def first_image_group():
-        for g in controller.groups.visible:
-            if g.kind.value == "image" and len(g.files) >= 3:
-                return g
-        return controller.groups.visible[0]
+    def group_where(pred):
+        return next((g for g in controller.groups.visible if pred(g)), controller.groups.visible[0])
 
-    g = first_image_group()
+    g = group_where(lambda g: g.kind.value == "image" and len(g.files) >= 3)
+    text_group = group_where(lambda g: g.files[0].name == "Pancakes.md")
+    heic_group = group_where(lambda g: g.files[0].name.endswith(".HEIC"))
+    psd_group = group_where(lambda g: g.files[0].name.endswith(".psd"))
+    plain_group = group_where(lambda g: g.files[0].name.endswith(".zip"))
     controller.selectFile(g.files[0].path)
     shot("04-results-list", 1500)
 
     controller.setViewMode("grid")
     controller.setFilterKind("image")
     controller.selectFile(g.files[0].path)
-    shot("05-results-grid-photos", 1500)
+    shot("05-results-grid-photos", 1800)
     controller.setFilterKind("all")
 
     controller.setViewMode("compare")
     controller.selectFile(g.files[0].path)
-    shot("06-results-compare", 1500)
+    shot("06-compare-photo", 1500)
+    controller.selectFile(heic_group.files[0].path)
+    shot("07-compare-heic", 1800)
+    controller.selectFile(psd_group.files[0].path)
+    shot("08-compare-psd", 1800)
+    controller.selectFile(text_group.files[0].path)
+    shot("09-compare-text", 1200)
+    controller.selectFile(plain_group.files[0].path)
+    shot("10-compare-no-preview", 1200)
 
     controller.setViewMode("list")
+    controller.selectFile(g.files[0].path)
     dialog = window.findChild(QObject, "confirmDialog")
     from PySide6.QtCore import QMetaObject
 
     QMetaObject.invokeMethod(dialog, "open")
-    shot("07-confirm-trash", 900)
+    shot("11-confirm-trash", 900)
     QMetaObject.invokeMethod(dialog, "close")
     pump(300)
 
     controller.setThemeMode("dark")
-    shot("08-dark-results-list", 1200)
+    shot("12-dark-results-list", 1200)
     controller.setViewMode("grid")
-    shot("09-dark-results-grid", 1200)
+    shot("13-dark-results-grid", 1500)
     controller.setViewMode("compare")
     controller.selectFile(g.files[0].path)
-    shot("10-dark-compare", 1200)
+    shot("14-dark-compare", 1200)
     controller.setViewMode("list")
-
     controller.setThemeMode("light")
+
+    controller.updater.check(False)
+    wait_for(lambda: controller.updater.state == "available")
+    shot("15-update-banner", 900)
+    about = window.findChild(QObject, "aboutDialog")
+    QMetaObject.invokeMethod(about, "open")
+    shot("16-about-version", 900)
+    QMetaObject.invokeMethod(about, "close")
+    controller.updater.dismiss()
+    pump(400)
+
     controller.removeMarked(False)
     wait_for(lambda: controller.page == "done")
-    shot("11-done", 1200)
+    shot("17-done-trash-hint", 1200)
+    controller.setThemeMode("dark")
+    shot("18-dark-done", 1000)
 
     trash = home / ".local" / "share" / "Trash" / "files"
     print(f"trash now holds {len(list(trash.iterdir())) if trash.is_dir() else 0} files")

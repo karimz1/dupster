@@ -7,6 +7,9 @@ UI thread through queued Qt signals, so the window never freezes.
 import asyncio
 import contextlib
 import os
+import shutil
+import subprocess
+import sys
 import threading
 import time
 from typing import Optional
@@ -22,8 +25,9 @@ from PySide6.QtCore import (
     Signal,
     Slot,
 )
-from PySide6.QtGui import QImageReader
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 
+from dupster import __version__
 from dupster.application.cleanup import (
     CleanupReport,
     RemovalMode,
@@ -35,10 +39,13 @@ from dupster.application.cleanup import (
 )
 from dupster.application.scanner import find_duplicates_detailed_async
 from dupster.application.selection import FileInfo, KeepRule, marks_for_rule
+from dupster.application.updates import REPO_URL
 from dupster.domain.filetypes import FileKind, kind_filter
 from dupster.domain.models import ScanCancelled
 from dupster.infrastructure.filesystem import is_hidden, open_file
 from dupster.ui.gui.models import GroupModel, GuiFile, GuiGroup, file_url, format_date
+from dupster.ui.gui.previews import image_dimensions, read_text, supports_text, thumb_url
+from dupster.ui.gui.updater import Updater
 from dupster.utils.formatting import human_size
 
 MIN_SIZES = [0, 100 * 1024, 1024 * 1024, 10 * 1024 * 1024]
@@ -53,6 +60,31 @@ MAX_RECENT = 5
 # Progress from worker threads is coalesced to this rate before it reaches QML.
 PROGRESS_INTERVAL = 0.05
 DEFAULT_RULE = KeepRule.OLDEST
+DONATE_URL = "https://www.paypal.com/paypalme/KarimZouine972"
+AUTHOR_URL = "https://www.karimzouine.com/"
+
+
+def open_url(url: str) -> None:
+    QDesktopServices.openUrl(QUrl(url))
+
+
+def open_system_trash() -> bool:
+    """Open the Trash / Recycle Bin in the system file manager."""
+    try:
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer.exe", "shell:RecycleBinFolder"])  # noqa: S603,S607
+            return True
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", os.path.expanduser("~/.Trash")])  # noqa: S603,S607
+            return True
+        if shutil.which("gio"):
+            subprocess.Popen(["gio", "open", "trash:///"])  # noqa: S603,S607
+            return True
+    except OSError:
+        pass
+    data_home = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+    trash = os.path.join(data_home, "Trash", "files")
+    return os.path.isdir(trash) and open_file(trash)
 
 
 def _qt_move_to_trash(path: str) -> bool:
@@ -245,6 +277,11 @@ class Controller(QObject):
         self._removal_total = 0
         self._report: Optional[CleanupReport] = None
         self.trash_fn = qt_trash
+        # Hooks the tests replace so nothing leaves the test process.
+        self.open_url = open_url
+        self.open_trash_fn = open_system_trash
+        self._updater = Updater(self._settings, lambda url: self.open_url(url), parent=self)
+        self._updater.message.connect(self.toast)
 
     # ------------------------------------------------------------------ page
     @Property(str, notify=pageChanged)
@@ -255,6 +292,50 @@ class Controller(QObject):
         if page != self._page:
             self._page = page
             self.pageChanged.emit()
+
+    # ----------------------------------------------------------------- about
+    @Property(str, constant=True)
+    def appVersion(self) -> str:  # noqa: N802
+        return __version__
+
+    @Property(str, constant=True)
+    def repoUrl(self) -> str:  # noqa: N802
+        return REPO_URL
+
+    @Property(str, constant=True)
+    def donateUrl(self) -> str:  # noqa: N802
+        return DONATE_URL
+
+    @Property(str, constant=True)
+    def authorUrl(self) -> str:  # noqa: N802
+        return AUTHOR_URL
+
+    @Property(QObject, constant=True)
+    def updater(self) -> Updater:
+        return self._updater
+
+    @Property(str, constant=True)
+    def trashName(self) -> str:  # noqa: N802
+        return self.tr("Recycle Bin") if sys.platform == "win32" else self.tr("Trash")
+
+    @Slot()
+    def openRepo(self) -> None:  # noqa: N802
+        self.open_url(REPO_URL)
+
+    @Slot()
+    def openDonate(self) -> None:  # noqa: N802
+        self.open_url(DONATE_URL)
+
+    @Slot()
+    def openAuthor(self) -> None:  # noqa: N802
+        self.open_url(AUTHOR_URL)
+
+    @Slot()
+    def openTrash(self) -> None:  # noqa: N802
+        if not self.open_trash_fn():
+            self.toast.emit(
+                self.tr("The %1 could not be opened.").replace("%1", self.trashName), "error"
+            )
 
     # ----------------------------------------------------------------- theme
     @Property(str, notify=themeChanged)
@@ -721,20 +802,32 @@ class Controller(QObject):
             "path": f.path,
             "name": f.name,
             "folder": self.prettyPath(f.folder),
-            "url": file_url(f.path),
+            "url": thumb_url(f.path) if f.preview == "image" else "",
+            "fileUrl": file_url(f.path),
+            "previewKind": f.preview,
             "size": float(f.size),
             "modified": format_date(f.mtime),
             "kind": group.kind.value,
-            "isImage": group.kind is FileKind.IMAGE,
+            "isImage": f.preview == "image",
             "marked": f.path in self._marked,
             "copies": len(group.files),
             "dimensions": "",
         }
         if info["isImage"]:
-            dims = QImageReader(f.path).size()
-            if dims.isValid():
-                info["dimensions"] = f"{dims.width()} × {dims.height()}"
+            info["dimensions"] = image_dimensions(f.path)
         return info
+
+    @Slot(str, result="QVariantMap")
+    def textPreview(self, path: str) -> dict:  # noqa: N802
+        """The start of a text file for the side-by-side text view ({} if not text)."""
+        if not supports_text(path):
+            return {}
+        return read_text(path) or {}
+
+    @Slot(str)
+    def copyText(self, text: str) -> None:  # noqa: N802
+        QGuiApplication.clipboard().setText(text)
+        self.toast.emit(self.tr("Copied to the clipboard."), "success")
 
     @Slot(int)
     def selectGroup(self, index: int) -> None:  # noqa: N802

@@ -76,7 +76,27 @@ def paint_photo(path: Path, seed: int, size=(2400, 1600)) -> None:
     grain = Image.effect_noise(size, 28).convert("RGB")
     img = Image.blend(img, grain, 0.06)
     path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(path, "JPEG", quality=95)
+    suffix = path.suffix.lower()
+    if suffix in (".heic", ".heif"):
+        from pillow_heif import register_heif_opener
+
+        register_heif_opener()
+        img.save(path, "HEIF", quality=80)
+    elif suffix == ".psd":
+        path.write_bytes(psd_bytes(img))
+    else:
+        img.save(path, "JPEG", quality=95)
+
+
+def psd_bytes(img) -> bytes:
+    """An uncompressed 8-bit RGB Photoshop file (Pillow can read PSD but not write it)."""
+    import struct
+
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    header = b"8BPS" + struct.pack(">H6xHIIHH", 1, 3, h, w, 8, 3)
+    planes = b"".join(band.tobytes() for band in rgb.split())
+    return header + struct.pack(">I", 0) * 3 + struct.pack(">H", 0) + planes
 
 
 def blob(path: Path, seed: int, size: int, header: bytes = b"") -> None:
@@ -146,6 +166,41 @@ def build(root: Path) -> None:
     copy(photos[9], pics / "Phone Backup" / "Garden party.jpg", "2025-09-03 21:16:00")
     copy(photos[10], root / "Desktop" / "Wallpaper.jpg", "2025-03-01 10:00:00")
     copy(photos[11], root / "Documents" / "Old laptop" / "Northern sky.jpg", "2024-12-24 16:00:00")
+
+    # iPhone photo (HEIC) and a Photoshop mock-up, each with a copy.
+    heic = pics / "iPhone" / "IMG_4471.HEIC"
+    paint_photo(heic, seed=7, size=(1600, 1200))
+    stamp(heic, "2025-06-14 18:02:00")
+    copy(heic, root / "Downloads" / "IMG_4471.HEIC", "2025-06-20 09:00:00")
+    psd = root / "Documents" / "Design" / "Poster mock-up.psd"
+    paint_photo(psd, seed=3, size=(1400, 1000))
+    stamp(psd, "2025-03-10 14:00:00")
+    copy(psd, root / "Desktop" / "Poster mock-up final.psd", "2025-03-12 10:00:00")
+
+    # Text files: a recipe and a spreadsheet export, each saved twice.
+    recipe = root / "Documents" / "Recipes" / "Pancakes.md"
+    recipe.parent.mkdir(parents=True, exist_ok=True)
+    recipe.write_text(
+        "# Fluffy pancakes\n\nServes 4 · 25 minutes\n\n## Ingredients\n\n"
+        "- 200 g flour\n- 2 tsp baking powder\n- 1 pinch of salt\n- 2 tbsp sugar\n"
+        "- 2 eggs\n- 300 ml milk\n- 30 g melted butter\n\n## Steps\n\n"
+        "1. Whisk flour, baking powder, salt and sugar.\n"
+        "2. Beat the eggs with the milk and butter, then stir into the dry mix.\n"
+        "3. Rest the batter for 10 minutes.\n"
+        "4. Cook ladlefuls in a hot pan, 2 minutes per side, until golden.\n"
+        "5. Serve with berries and maple syrup.\n",
+        encoding="utf-8",
+    )
+    stamp(recipe, "2024-10-03 19:00:00")
+    copy(recipe, root / "Downloads" / "Pancakes.md", "2025-02-14 08:00:00")
+    budget = root / "Documents" / "Budget 2025.csv"
+    rows = ["Month,Rent,Groceries,Transport,Fun"] + [
+        f"{m},950,{310 + i * 7},{62 + i},{120 + (i * 13) % 90}"
+        for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())
+    ]
+    budget.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    stamp(budget, "2025-01-02 10:00:00")
+    copy(budget, root / "Desktop" / "Sort later" / "Budget 2025.csv", "2025-06-01 10:00:00")
 
     docs = root / "Documents"
     pdf = b"%PDF-1.7\n"

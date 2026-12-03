@@ -57,6 +57,7 @@ Rectangle {
             delegate: Item {
                 id: cell
                 required property var modelData
+                objectName: (seg.objectName || "segment") + "_" + modelData.value
                 readonly property bool selected: modelData.value === seg.value
                 width: seg.iconOnly ? seg.height - 8 + 6 : content.implicitWidth + (seg.compact ? 24 : 30)
                 height: seg.height - 8

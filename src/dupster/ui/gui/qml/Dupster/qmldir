@@ -23,3 +23,7 @@ PreviewPane 1.0 PreviewPane.qml
 ConfirmDialog 1.0 ConfirmDialog.qml
 DonePage 1.0 DonePage.qml
 ProgressRing 1.0 ProgressRing.qml
+TrashHint 1.0 TrashHint.qml
+AboutDialog 1.0 AboutDialog.qml
+UpdateBanner 1.0 UpdateBanner.qml
+TextPreview 1.0 TextPreview.qml

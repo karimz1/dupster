@@ -150,7 +150,11 @@ dupster gui ~/Pictures
 1. **Choose a folder**: drop it on the window, pick one of your usual places, or reopen a recent folder. You can limit the scan to photos, videos, music or documents and skip small files.
 2. **Scan**: live progress while Dupster finds and compares files. Cancel at any time.
 3. **Review**: every duplicate group as a list, a thumbnail grid, or side by side. Search, filter by type, and let Auto-select pick what to keep (oldest, newest or shortest path), or tick files yourself. One copy of every file is always kept.
-4. **Clean up**: removed copies go to the Trash or Recycle Bin, so you can restore them. A dry run shows what would happen without touching anything.
+4. **Clean up**: removed copies go to the Trash or Recycle Bin, so you can restore them. A dry run shows what would happen without touching anything. The space is freed once you empty the Trash; the done screen reminds you and opens it for you.
+
+Compare shows each group's SHA-256 "digital fingerprint" and previews of photos (JPEG, PNG, HEIC/HEIF, AVIF, WebP, TIFF, PSD, GIF, BMP, ICO, SVG and the built-in preview of camera RAW files) and of text and code files. Files without a preview just show their details.
+
+The app checks GitHub for a newer release when it starts (only the version number is fetched, and you can turn it off under About). Standalone builds can update themselves after checking the release's SHA256SUMS.txt; pip and Homebrew installs get a link to the release page.
 
 The desktop app needs PySide6 6.12 or newer, which has no Linux ARM64 wheels yet. It is not part of the standalone executables yet.
 
@@ -253,7 +257,7 @@ Development and builds require Python 3.15 or newer. The repository and GitHub A
 ```bash
 uv sync --extra dev
 uv run pytest -v
-uv sync --extra dev --extra gui       # desktop app and its tests
+uv sync --extra dev --extra gui --extra gui-test   # desktop app and its UI tests
 QT_QPA_PLATFORM=offscreen uv run pytest tests/gui -v
 uv run tools/generate_gui_demo.py temp/demo-home     # needs Pillow
 xvfb-run -a uv run tools/gui_screenshots.py temp/demo-home temp/screenshots

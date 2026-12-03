@@ -14,11 +14,20 @@ Card {
         visible: pane.has
 
         Rectangle {
+            objectName: "panePreview"
+            visible: (pane.p.previewKind || "") !== ""
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(260, Math.max(130, pane.height - 330))
             radius: 14
             color: Theme.surfaceSunken
+            TextPreview {
+                visible: pane.p.previewKind === "text"
+                anchors.fill: parent
+                anchors.margins: 8
+                path: pane.p.previewKind === "text" ? pane.p.path : ""
+            }
             Thumb {
+                visible: pane.p.previewKind === "image"
                 anchors.fill: parent
                 anchors.margins: 10
                 radius: 10
@@ -45,7 +54,7 @@ Card {
                 spacing: 6
                 Badge { text: Theme.kindLabel(pane.p.kind || "other"); tone: Theme.kindColor(pane.p.kind || "other") }
                 Badge {
-                    text: pane.p.marked ? qsTr("Goes to Trash") : qsTr("Kept")
+                    text: pane.p.marked ? qsTr("Goes to %1").arg(backend.trashName) : qsTr("Kept")
                     iconName: pane.p.marked ? "trash-2" : "check"
                     tone: pane.p.marked ? Theme.danger : Theme.success
                 }

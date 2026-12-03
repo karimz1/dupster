@@ -1,0 +1,302 @@
+"""Drive the real QML window with mouse clicks: start → scan → review → Trash → done."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from dupster.application import updates as up
+
+from .helpers import click, find, find_all, pump, type_text
+
+
+def _write(p: Path, data: bytes, mtime: float) -> str:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    os.utime(p, (mtime, mtime))
+    return str(p)
+
+
+def _png(color: str) -> bytes:
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    from PySide6.QtGui import QColor, QImage
+
+    image = QImage(120, 80, QImage.Format.Format_RGB32)
+    image.fill(QColor(color))
+    data = QByteArray()
+    buf = QBuffer(data)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buf, "PNG")
+    return bytes(data.data())
+
+
+@pytest.fixture()
+def demo(tmp_path, qapp):
+    """A small home folder: photos, a text file and an unpreviewable blob, each duplicated."""
+    root = tmp_path / "home"
+    photo, other_photo = _png("#38bdf8"), _png("#f97316")
+    notes = ("# Shopping\n" + "- milk\n" * 400).encode()
+    blob = os.urandom(20_000)
+    paths = {
+        "photo_old": _write(root / "Pictures" / "beach.png", photo, 1_000_000),
+        "photo_mid": _write(root / "Backup" / "beach.png", photo, 2_000_000),
+        "photo_new": _write(root / "Desktop" / "beach (1).png", photo, 3_000_000),
+        "sunset": _write(root / "Pictures" / "sunset.png", other_photo, 1_000_000),
+        "sunset_copy": _write(root / "Downloads" / "sunset.png", other_photo, 1_500_000),
+        "notes": _write(root / "Documents" / "notes.md", notes, 1_000_000),
+        "notes_copy": _write(root / "Downloads" / "notes.md", notes, 2_000_000),
+        "blob": _write(root / "Documents" / "data.bin", blob, 1_000_000),
+        "blob_copy": _write(root / "Backup" / "data.bin", blob, 2_000_000),
+        "unique": _write(root / "Documents" / "unique.txt", b"only one", 1_000_000),
+    }
+    return root, paths
+
+
+def _scan(qtbot, window, controller):
+    click(window, find(window, "startScanButton"))
+    qtbot.waitUntil(lambda: controller.page == "results", timeout=20_000)
+    pump(300)
+
+
+def _group_for(controller, path):
+    return next(g for g in controller.groups.groups if any(f.path == path for f in g.files))
+
+
+def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
+    root, paths = demo
+    controller, window, warnings = make_ui(root)
+
+    # ----- start → scan → results
+    assert controller.page == "start"
+    _scan(qtbot, window, controller)
+    assert controller.groupCount == 4
+    assert controller.filesScanned >= 10
+
+    # ----- view switching
+    for mode in ("grid", "compare", "list"):
+        click(window, find(window, f"viewMode_{mode}"))
+        assert controller.viewMode == mode
+        pump(150)
+
+    # ----- filters and search
+    click(window, find(window, "filter_image"))
+    assert controller.filterKind == "image"
+    assert controller.visibleGroupCount == 2
+    click(window, find(window, "filter_all"))
+    assert controller.visibleGroupCount == 4
+    click(window, find(window, "searchBox"))
+    type_text(window, "notes")
+    assert controller.filterText == "notes"
+    assert controller.visibleGroupCount == 1
+    controller.setFilterText("")
+    pump(100)
+    assert controller.visibleGroupCount == 4
+
+    # ----- auto-select: keep the newest; exactly one copy per group stays
+    click(window, find(window, "autoSelectButton"))
+    pump(250)
+    click(window, find(window, "menuItem_newest"))
+    assert controller.activeRule == "newest"
+    for group in controller.groups.groups:
+        kept = [f for f in group.files if f.path not in controller._marked]
+        assert len(kept) == 1
+        assert kept[0].mtime == max(f.mtime for f in group.files)
+    assert controller.markedCount == 5
+
+    # ----- confirm dialog
+    click(window, find(window, "moveToTrashButton"))
+    pump(300)
+    dialog = find(window, "confirmDialog", visible_only=False)
+    assert dialog.property("opened")
+    hint = find(window, "confirmTrashHint")
+    assert hint is not None
+    hint_text = find(window, "trashHintText").property("text")
+    assert controller.trashName in hint_text
+    assert controller.formatSize(controller.markedBytes) in hint_text
+    click(window, find(window, "confirmCancelButton"))
+    pump(250)
+    assert not dialog.property("opened")
+    assert desktop.trashed == []
+
+    # ----- move to Trash for real (through the fake Trash backend)
+    marked = set(controller._marked)
+    bytes_marked = controller.markedBytes
+    click(window, find(window, "moveToTrashButton"))
+    pump(300)
+    click(window, find(window, "confirmMoveButton"))
+    qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
+    pump(300)
+    assert set(desktop.trashed) == marked
+    assert all(os.path.exists(paths[k]) for k in ("photo_new", "sunset_copy", "notes_copy"))
+    assert not os.path.exists(paths["photo_old"])
+
+    # ----- done screen: plain-language Trash hint and "Open Trash"
+    done_hint = find(window, "doneTrashHint")
+    assert done_hint is not None
+    text = find(window, "trashHintText").property("text")
+    assert text == f"{controller.formatSize(bytes_marked)} are now in your {controller.trashName}."
+    click(window, find(window, "openTrashButton"))
+    assert desktop.trash_opened == 1
+    assert warnings == []
+
+
+def test_compare_view_shows_fingerprint_and_only_real_previews(qtbot, make_ui, demo, desktop):
+    root, paths = demo
+    controller, window, warnings = make_ui(root)
+    _scan(qtbot, window, controller)
+    click(window, find(window, "viewMode_compare"))
+
+    photo = _group_for(controller, paths["photo_old"])
+    controller.selectGroup(photo.index)
+    pump(300)
+    digest = photo.digest.split("#", 1)[0]
+    short = find(window, "fingerprintShort").property("text")
+    assert short.startswith(digest[:8]) and short.endswith(digest[-6:])
+    assert len(find_all(window, "comparePreview")) == 3
+    click(window, find(window, "copyFingerprintButton"))
+    from PySide6.QtGui import QGuiApplication
+
+    assert QGuiApplication.clipboard().text() == digest
+
+    notes = _group_for(controller, paths["notes"])
+    controller.selectGroup(notes.index)
+    pump(300)
+    areas = find_all(window, "textPreviewArea")
+    assert len(areas) == 3  # both copies side by side, plus the preview pane
+    assert areas[0].property("text").startswith("# Shopping")
+
+    blob = _group_for(controller, paths["blob"])
+    controller.selectGroup(blob.index)
+    pump(300)
+    assert find_all(window, "comparePreview") == []  # no broken box, just no preview
+    assert find(window, "panePreview") is None
+    assert warnings == []
+
+
+def test_links_open_in_the_browser(qtbot, make_ui, demo, desktop):
+    root, _ = demo
+    controller, window, warnings = make_ui(root)
+    click(window, find(window, "donateButton"))
+    click(window, find(window, "repoButton"))
+    click(window, find(window, "authorLink"), x_ratio=0.8)
+    assert desktop.urls == [
+        "https://www.paypal.com/paypalme/KarimZouine972",
+        "https://github.com/karimz1/dupster",
+        "https://www.karimzouine.com/",
+    ]
+    click(window, find(window, "aboutButton"))
+    pump(300)
+    assert find(window, "aboutVersion").property("text") == f"Version {controller.appVersion}"
+    from dupster import __version__
+
+    assert controller.appVersion == __version__
+    assert __version__ in find(window, "headerVersion").property("text")
+    click(window, find(window, "aboutRepoButton"))
+    click(window, find(window, "aboutDonateButton"))
+    assert desktop.urls[-2:] == [
+        "https://github.com/karimz1/dupster",
+        "https://www.paypal.com/paypalme/KarimZouine972",
+    ]
+    assert warnings == []
+
+
+def _fake_releases(binary: bytes, name: str):
+    payload = [
+        {
+            "tag_name": "v9.9.9",
+            "prerelease": False,
+            "draft": False,
+            "html_url": "https://github.com/karimz1/dupster/releases/tag/v9.9.9",
+            "assets": [
+                {"name": n, "browser_download_url": f"https://dl/{n}"}
+                for n in (name, up.CHECKSUMS_ASSET)
+            ],
+        },
+        {"tag_name": "v10.0.0-rc.1", "prerelease": True, "draft": False, "assets": []},
+    ]
+    sums = f"{hashlib.sha256(binary).hexdigest()}  {name}\n".encode()
+    routes = {
+        up.RELEASES_API: json.dumps(payload).encode(),
+        f"https://dl/{name}": binary,
+        f"https://dl/{up.CHECKSUMS_ASSET}": sums,
+    }
+    return lambda url: routes[url]
+
+
+def test_update_banner_opens_the_release_page_for_pip_installs(qtbot, make_ui, demo, desktop):
+    root, _ = demo
+    fetch = _fake_releases(b"bin", "dupster-linux-amd64")
+    controller, window, warnings = make_ui(root, fetch=fetch)
+    assert find(window, "updateBanner") is None
+
+    controller.updater.check(False)
+    qtbot.waitUntil(lambda: controller.updater.state == "available", timeout=20_000)
+    pump(200)
+    assert find(window, "updateBanner") is not None
+    assert find(window, "updateBannerText").property("text") == "Update available: Dupster 9.9.9"
+    install = find(window, "updateInstallButton")
+    assert install.property("text") == "Get the update"
+    click(window, install)
+    assert desktop.urls == ["https://github.com/karimz1/dupster/releases/tag/v9.9.9"]
+
+    click(window, find(window, "updateDismissButton"))
+    pump(200)
+    assert find(window, "updateBanner") is None
+    assert warnings == []
+
+
+def test_standalone_build_updates_itself(qtbot, make_ui, demo, tmp_path, desktop):
+    root, _ = demo
+    name = up.asset_name("linux", "x86_64")
+    controller, window, _ = make_ui(root, fetch=_fake_releases(b"NEW BINARY", name))
+    updater = controller.updater
+    target = tmp_path / "dupster-linux-amd64"
+    target.write_bytes(b"OLD")
+    restarted = []
+    updater.kind, updater.platform, updater.target = up.InstallKind.STANDALONE, "linux", str(target)
+    updater.restart = restarted.append
+    up_asset = up.asset_name
+    try:
+        up.asset_name = lambda system=None, machine=None: name
+        updater.check(False)
+        qtbot.waitUntil(lambda: updater.state == "available", timeout=20_000)
+        pump(100)
+        assert find(window, "updateInstallButton").property("text") == "Update now"
+        click(window, find(window, "updateInstallButton"))
+        qtbot.waitUntil(lambda: bool(restarted), timeout=20_000)
+    finally:
+        up.asset_name = up_asset
+    assert target.read_bytes() == b"NEW BINARY"
+    assert restarted == [str(target)]
+
+
+def test_update_check_failure_is_silent_and_can_be_turned_off(qtbot, make_ui, demo, settings):
+    root, _ = demo
+    controller, window, warnings = make_ui(root)  # fetch raises OSError
+    toasts = []
+    controller.toast.connect(lambda m, t: toasts.append(m))
+    controller.updater.check(False)
+    qtbot.waitUntil(lambda: controller.updater.state == "current", timeout=20_000)
+    assert toasts == [] and find(window, "updateBanner") is None
+
+    click(window, find(window, "aboutButton"))
+    pump(300)
+    assert controller.updater.enabled
+    click(window, find(window, "autoUpdateCheck"))
+    assert not controller.updater.enabled
+    assert settings.value("updates/check") in (False, "false")
+    controller.updater.state  # noqa: B018 - still readable
+    assert warnings == []
+
+
+def test_trash_is_called_recycle_bin_on_windows(qapp, settings, monkeypatch):
+    import sys
+
+    from dupster.ui.gui.controller import Controller
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert Controller(settings=settings).trashName == "Recycle Bin"
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert Controller(settings=settings).trashName == "Trash"

@@ -13,7 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Live scan progress with cancel.
   - Results as a list, a thumbnail grid, or side by side, with summary cards, search, type filters, sorting and a preview pane.
   - Auto-select rules: keep the oldest, the newest, or the shortest path.
-  - Move to Trash with a confirmation that shows the space freed, plus a dry run.
+  - Move to Trash (Recycle Bin on Windows) with a confirmation and a dry run, plus a plain reminder to empty the Trash to free the space, with an "Open Trash" button.
+  - Previews for JPEG, PNG, HEIC/HEIF, AVIF, WebP, TIFF, PSD, GIF, BMP, ICO, SVG and camera RAW, generated off the UI thread and cached; text and code files show their content side by side; files without a preview show no preview box.
+  - The SHA-256 "digital fingerprint" of each group, with a copy button.
+  - An About dialog with the version, a GitHub link, a Support (donate) button and a "A tool by Karim Zouine" footer.
+  - Update check against GitHub Releases (stable releases only, off the UI thread, silent on errors, can be turned off). Standalone builds update themselves after verifying SHA256SUMS.txt; other installs open the release page.
 - A shared cleanup service: one place that removes files, validates every plan first, and never removes the last copy of a file, a protected system file, a file that changed since the scan, or a path that is the same file as its keeper.
 - `include` filter for the scanner, used for file type scans.
 

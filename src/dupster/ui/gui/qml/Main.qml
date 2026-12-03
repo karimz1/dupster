@@ -77,7 +77,8 @@ ApplicationWindow {
                     color: Theme.text
                 }
                 Text {
-                    text: qsTr("Duplicate File Finder")
+                    objectName: "headerVersion"
+                    text: qsTr("Duplicate File Finder · v%1").arg(backend.appVersion)
                     font.family: Theme.font; font.pixelSize: Theme.textSm
                     color: Theme.textMuted
                 }
@@ -134,6 +135,49 @@ ApplicationWindow {
             }
             Item { Layout.fillWidth: true }
 
+            AppButton {
+                id: supportButton
+                objectName: "donateButton"
+                variant: "ghost"
+                iconName: "heart"
+                text: qsTr("Support")
+                implicitHeight: 38
+                leftPadding: 12; rightPadding: 14
+                ToolTip.visible: hovered
+                ToolTip.delay: 500
+                ToolTip.text: qsTr("Dupster is free. A small donation keeps it going.")
+                contentItem: RowLayout {
+                    spacing: 7
+                    Icon { name: "heart"; size: 16; color: "#E11D48"; Layout.alignment: Qt.AlignVCenter }
+                    Text {
+                        text: supportButton.text
+                        font.family: Theme.font; font.pixelSize: Theme.textMd; font.weight: Font.DemiBold
+                        color: Theme.text
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                }
+                onClicked: backend.openDonate()
+            }
+            IconButton {
+                objectName: "repoButton"
+                iconName: "github"
+                tip: qsTr("Dupster on GitHub")
+                onClicked: backend.openRepo()
+            }
+            IconButton {
+                objectName: "aboutButton"
+                iconName: "info"
+                tip: qsTr("About and updates")
+                onClicked: about.open()
+                Rectangle {
+                    visible: backend.updater.state === "available"
+                    width: 9; height: 9; radius: 5
+                    color: Theme.success
+                    border.width: 2; border.color: Theme.surface
+                    anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 6
+                }
+            }
             IconButton {
                 id: themeButton
                 iconName: backend.themeMode === "dark" ? "moon" : (backend.themeMode === "light" ? "sun" : "sun-moon")
@@ -156,9 +200,24 @@ ApplicationWindow {
         }
     }
 
+    UpdateBanner {
+        id: banner
+        objectName: "updateBanner"
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.topMargin: visible ? 12 : 0
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        z: 2
+    }
+
     StackView {
         id: stack
-        anchors.fill: parent
+        anchors.top: banner.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
         initialItem: startPage
 
         replaceEnter: Transition {
@@ -191,7 +250,24 @@ ApplicationWindow {
     }
     Component.onCompleted: showPage(backend.page)
 
+    footer: Item {
+        implicitHeight: 30
+        Rectangle { width: parent.width; height: 1; color: Theme.border; opacity: 0.6 }
+        Text {
+            objectName: "authorLink"
+            anchors.centerIn: parent
+            text: qsTr("A tool by <a href=\"author\">Karim Zouine</a>")
+            textFormat: Text.StyledText
+            linkColor: Theme.textMuted
+            font.family: Theme.font; font.pixelSize: Theme.textSm
+            color: Theme.textSubtle
+            onLinkActivated: backend.openAuthor()
+            HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        }
+    }
+
     ConfirmDialog { id: confirm; objectName: "confirmDialog" }
+    AboutDialog { id: about; objectName: "aboutDialog" }
 
     Toast {
         id: toast

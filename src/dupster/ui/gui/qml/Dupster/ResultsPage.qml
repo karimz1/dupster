@@ -112,7 +112,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 highlight: true
-                label: qsTr("Selected for the Trash")
+                label: qsTr("Selected for the %1").arg(backend.trashName)
                 value: backend.formatSize(backend.markedBytes)
                 caption: qsTr("%1 files").arg(backend.formatCount(backend.markedCount))
                 iconName: "trash-2"
@@ -126,11 +126,19 @@ Item {
             spacing: 10
             SearchBox {
                 id: search
+                objectName: "searchBox"
                 Layout.preferredWidth: 250
                 placeholderText: qsTr("Search names and folders")
-                text: backend.filterText
+                Component.onCompleted: text = backend.filterText
                 onTextEdited: backend.setFilterText(text)
-                onTextChanged: if (text === "") backend.setFilterText("")
+                onTextChanged: if (text === "" && backend.filterText !== "") backend.setFilterText("")
+                // Follow outside changes (e.g. a new scan) without a binding loop while typing.
+                Connections {
+                    target: backend
+                    function onViewChanged() {
+                        if (search.text !== backend.filterText) search.text = backend.filterText
+                    }
+                }
             }
             Repeater {
                 model: [
@@ -144,6 +152,7 @@ Item {
                 ]
                 delegate: Chip {
                     required property var modelData
+                    objectName: "filter_" + modelData.value
                     visible: modelData.value === "all" || (backend.kindCounts[modelData.value] || 0) > 0
                     label: modelData.label
                     iconName: modelData.icon
@@ -172,6 +181,7 @@ Item {
                 }
             }
             Segmented {
+                objectName: "viewMode"
                 value: backend.viewMode
                 model: [
                     { value: "list", label: qsTr("List"), icon: "list" },
@@ -275,6 +285,7 @@ Item {
                 }
                 AppButton {
                     id: ruleButton
+                    objectName: "autoSelectButton"
                     variant: "soft"
                     text: qsTr("Auto-select")
                     iconName: "wand-sparkles"
@@ -291,9 +302,10 @@ Item {
                     }
                 }
                 AppButton {
+                    objectName: "moveToTrashButton"
                     variant: "danger"
                     large: true
-                    text: qsTr("Move to Trash")
+                    text: qsTr("Move to %1").arg(backend.trashName)
                     iconName: "trash-2"
                     enabled: backend.markedCount > 0 && !backend.removing
                     onClicked: page.confirmRequested()

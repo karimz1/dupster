@@ -12,6 +12,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from dupster import __version__
 from dupster.ui.gui.controller import Controller
 from dupster.ui.gui.icons import IconProvider
+from dupster.ui.gui.previews import ThumbnailProvider
 
 HERE = Path(__file__).resolve().parent
 QML_DIR = HERE / "qml"
@@ -55,6 +56,7 @@ def create_app(argv: Optional[list] = None) -> QGuiApplication:
 def create_engine(controller: Controller) -> QQmlApplicationEngine:
     engine = QQmlApplicationEngine()
     engine.addImageProvider("icons", IconProvider())
+    engine.addImageProvider("thumbs", ThumbnailProvider())
     engine.addImportPath(str(QML_DIR))
     engine.rootContext().setContextProperty("backend", controller)
     engine.rootContext().setContextProperty("appVersion", __version__)
@@ -73,6 +75,7 @@ def run_app(folder: Optional[str] = None, argv: Optional[list] = None) -> int:
         print("Dupster could not load its window.", file=sys.stderr)
         return 1
     app.aboutToQuit.connect(controller.shutdown)
+    controller.updater.schedule_startup_check()
     code = app.exec()
     controller.shutdown()
     del engine

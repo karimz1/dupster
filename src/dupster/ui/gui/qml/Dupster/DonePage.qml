@@ -7,7 +7,7 @@ Item {
     readonly property bool dry: !!r.dryRun
 
     Card {
-        width: 600
+        width: 640
         height: content.implicitHeight + 80
         anchors.centerIn: parent
         radius: Theme.radiusXl
@@ -38,8 +38,9 @@ Item {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 24
+                objectName: "doneTitle"
                 text: page.dry ? qsTr("Dry run finished, nothing was changed")
-                               : qsTr("All done! You freed %1").arg(backend.formatSize(page.r.bytes || 0))
+                               : qsTr("All done! %1 copies cleaned up").arg(backend.formatCount(page.r.removed || 0))
                 font.family: Theme.font; font.pixelSize: Theme.text2xl; font.weight: Font.Bold
                 color: Theme.text
             }
@@ -50,11 +51,19 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: page.dry
-                      ? qsTr("%1 files (%2) would be moved to the Trash. Go back to make it real.").arg(backend.formatCount(page.r.removed || 0)).arg(backend.formatSize(page.r.bytes || 0))
-                      : qsTr("%1 files were moved to the Trash. Changed your mind? You can restore them from the Trash at any time.").arg(backend.formatCount(page.r.removed || 0))
+                      ? qsTr("%1 files (%2) would be moved to the %3. Go back to make it real.").arg(backend.formatCount(page.r.removed || 0)).arg(backend.formatSize(page.r.bytes || 0)).arg(backend.trashName)
+                      : qsTr("Changed your mind? You can restore them from the %1 at any time.").arg(backend.trashName)
                 font.family: Theme.font; font.pixelSize: Theme.textBase
                 lineHeight: 1.25
                 color: Theme.textMuted
+            }
+
+            TrashHint {
+                objectName: "doneTrashHint"
+                visible: !page.dry && (page.r.removed || 0) > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 24
+                bytes: page.r.bytes || 0
             }
 
             Rectangle {

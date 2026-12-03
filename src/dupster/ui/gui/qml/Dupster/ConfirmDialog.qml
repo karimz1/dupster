@@ -6,7 +6,7 @@ Popup {
     id: dialog
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: 540
+    width: 560
     modal: true
     focus: true
     padding: 0
@@ -48,15 +48,14 @@ Popup {
                 }
                 Text {
                     Layout.topMargin: 18
-                    text: qsTr("Move %1 files to the Trash?").arg(backend.formatCount(backend.markedCount))
+                    text: qsTr("Move %1 files to the %2?").arg(backend.formatCount(backend.markedCount)).arg(backend.trashName)
                     font.family: Theme.font; font.pixelSize: Theme.textXl; font.weight: Font.Bold
                     color: Theme.text
                 }
                 Text {
                     Layout.topMargin: 8
                     Layout.fillWidth: true
-                    text: qsTr("This frees up <b>%1</b>. One copy of every file is kept, and you can restore anything from the Trash later.").arg(backend.formatSize(backend.markedBytes))
-                    textFormat: Text.StyledText
+                    text: qsTr("One copy of every file is always kept, and you can get anything back from the %1 later.").arg(backend.trashName)
                     wrapMode: Text.WordWrap
                     font.family: Theme.font; font.pixelSize: Theme.textBase
                     lineHeight: 1.25
@@ -111,10 +110,19 @@ Popup {
                         }
                     }
                 }
+                TrashHint {
+                    objectName: "confirmTrashHint"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 14
+                    upcoming: true
+                    showButton: false
+                    bytes: backend.markedBytes
+                }
                 RowLayout {
                     Layout.topMargin: 16
                     spacing: 10
                     CheckDot {
+                        objectName: "dryRunCheck"
                         checked: dialog.dryRun
                         tone: Theme.accent
                         onToggled: dialog.dryRun = !dialog.dryRun
@@ -149,13 +157,15 @@ Popup {
                 spacing: 10
                 Item { Layout.fillWidth: true }
                 AppButton {
+                    objectName: "confirmCancelButton"
                     variant: "secondary"
                     text: qsTr("Cancel")
                     onClicked: dialog.close()
                 }
                 AppButton {
+                    objectName: "confirmMoveButton"
                     variant: dialog.dryRun ? "primary" : "danger"
-                    text: dialog.dryRun ? qsTr("Run dry run") : qsTr("Move to Trash")
+                    text: dialog.dryRun ? qsTr("Run dry run") : qsTr("Move to %1").arg(backend.trashName)
                     iconName: dialog.dryRun ? "eye" : "trash-2"
                     onClicked: { backend.removeMarked(dialog.dryRun); dialog.close() }
                 }

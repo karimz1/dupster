@@ -7,6 +7,7 @@ from datetime import datetime
 from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, QUrl
 
 from dupster.domain.filetypes import FileKind, file_kind
+from dupster.ui.gui.previews import preview_kind, thumb_url
 
 
 @dataclass
@@ -22,6 +23,14 @@ class GuiFile:
     @property
     def folder(self) -> str:
         return os.path.dirname(self.path)
+
+    @property
+    def preview(self) -> str:
+        """ "image", "text" or "" (no preview possible)."""
+        cached = self.__dict__.get("_preview")
+        if cached is None:
+            cached = self.__dict__["_preview"] = preview_kind(self.path)
+        return cached
 
 
 @dataclass
@@ -42,6 +51,10 @@ class GuiGroup:
     @property
     def kind(self) -> FileKind:
         return file_kind(self.files[0].path) if self.files else FileKind.OTHER
+
+    @property
+    def image_file(self):
+        return next((f for f in self.files if f.preview == "image"), None)
 
     @property
     def reclaimable(self) -> int:
@@ -121,9 +134,10 @@ class GroupModel(QAbstractListModel):
         if role == ROLES["files"]:
             return self.file_dicts(g)
         if role == ROLES["thumbUrl"]:
-            return file_url(g.files[0].path) if g.kind is FileKind.IMAGE else ""
+            f = g.image_file
+            return thumb_url(f.path) if f else ""
         if role == ROLES["isImage"]:
-            return g.kind is FileKind.IMAGE
+            return g.image_file is not None
         if role == ROLES["folderHint"]:
             folders = sorted({os.path.basename(f.folder) or f.folder for f in g.files})
             return ", ".join(folders[:3]) + (" …" if len(folders) > 3 else "")
@@ -132,17 +146,18 @@ class GroupModel(QAbstractListModel):
     def file_dicts(self, g: GuiGroup) -> list:
         newest = max(f.mtime for f in g.files) if g.files else 0
         oldest = min(f.mtime for f in g.files) if g.files else 0
-        is_image = g.kind is FileKind.IMAGE
         return [
             {
                 "path": f.path,
                 "name": f.name,
                 "folder": f.folder,
-                "url": file_url(f.path),
+                "url": thumb_url(f.path) if f.preview == "image" else "",
+                "fileUrl": file_url(f.path),
+                "previewKind": f.preview,
                 "size": float(f.size),
                 "modified": format_date(f.mtime),
                 "marked": f.path in self._marked,
-                "isImage": is_image,
+                "isImage": f.preview == "image",
                 "kind": g.kind.value,
                 "isNewest": len(g.files) > 1 and f.mtime == newest and newest != oldest,
                 "isOldest": len(g.files) > 1 and f.mtime == oldest and newest != oldest,

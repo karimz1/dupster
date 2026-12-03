@@ -1,0 +1,225 @@
+"""Background update check for the desktop app.
+
+The check runs on a worker thread, never blocks the window and stays silent
+when it fails (offline, rate limited, GitHub down). Standalone builds can
+update themselves after verifying SHA256SUMS.txt; every other install
+(pip, Homebrew, a source checkout) gets a link to the release page.
+"""
+
+
+import sys
+import threading
+from typing import Callable, Optional
+
+from PySide6.QtCore import Property, QObject, QProcess, QSettings, QTimer, Signal, Slot
+
+from dupster import __version__
+from dupster.application import updates as up
+
+SETTING = "updates/check"
+STARTUP_DELAY_MS = 2500
+
+
+class _CheckWorker(QObject):
+    found = Signal(int, object)
+    done = Signal(int)
+
+    def __init__(self, generation: int, current: str, fetch: up.Fetch):
+        super().__init__()
+        self._generation, self._current, self._fetch = generation, current, fetch
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="dupster-update-check", daemon=True).start()
+
+    def _run(self) -> None:
+        try:
+            release = up.check_for_update(self._current, fetch=self._fetch)
+        except Exception:  # noqa: BLE001 - an update check must never bother the user
+            release = None
+        if release is not None:
+            self.found.emit(self._generation, release)
+        else:
+            self.done.emit(self._generation)
+
+
+class _InstallWorker(QObject):
+    installed = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, release: up.Release, asset: str, target: str, fetch: up.Fetch):
+        super().__init__()
+        self._release, self._asset, self._target, self._fetch = release, asset, target, fetch
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="dupster-update-install", daemon=True).start()
+
+    def _run(self) -> None:
+        try:
+            data = up.download_verified(self._release, self._asset, fetch=self._fetch)
+            self.installed.emit(up.install_binary(data, self._target))
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
+
+
+def restart_into(path: str) -> None:
+    QProcess.startDetached(path, ["gui"])
+    from PySide6.QtCore import QCoreApplication
+
+    QCoreApplication.quit()
+
+
+class Updater(QObject):
+    changed = Signal()
+    message = Signal(str, str)
+
+    def __init__(
+        self,
+        settings: QSettings,
+        open_url: Callable[[str], None],
+        current: str = __version__,
+        parent: Optional[QObject] = None,
+    ):
+        super().__init__(parent)
+        self._settings = settings
+        self._open_url = open_url
+        self._current = current
+        self._state = "idle"  # idle, checking, current, available, installing, installed
+        self._release: Optional[up.Release] = None
+        self._dismissed = False
+        self._generation = 0
+        self._worker: Optional[QObject] = None
+        # Hooks the tests replace.
+        self.fetch: up.Fetch = up.http_fetch
+        self.kind: up.InstallKind = up.install_kind()
+        self.platform: str = sys.platform
+        self.restart: Callable[[str], None] = restart_into
+        self.target: Optional[str] = None  # the file to replace; defaults to this executable
+        if self.kind is not up.InstallKind.OTHER:
+            up.cleanup_previous_update(up.update_target(self.kind))
+
+    # ------------------------------------------------------------ properties
+    @Property(bool, notify=changed)
+    def enabled(self) -> bool:
+        value = self._settings.value(SETTING, True)
+        return value not in (False, "false", "0", 0)
+
+    @Slot(bool)
+    def setEnabled(self, value: bool) -> None:  # noqa: N802
+        self._settings.setValue(SETTING, bool(value))
+        if not value:
+            self._generation += 1
+            if self._state == "checking":
+                self._state = "idle"
+        self.changed.emit()
+
+    @Property(str, notify=changed)
+    def state(self) -> str:
+        return self._state
+
+    @Property(str, notify=changed)
+    def currentVersion(self) -> str:  # noqa: N802
+        return self._current
+
+    @Property(str, notify=changed)
+    def latestVersion(self) -> str:  # noqa: N802
+        return str(self._release.version) if self._release else ""
+
+    @Property(str, notify=changed)
+    def releaseUrl(self) -> str:  # noqa: N802
+        return self._release.url if self._release else up.RELEASES_URL
+
+    @Property(bool, notify=changed)
+    def bannerVisible(self) -> bool:  # noqa: N802
+        return self._state in ("available", "installing", "installed") and not self._dismissed
+
+    @Property(bool, notify=changed)
+    def canSelfUpdate(self) -> bool:  # noqa: N802
+        return self._asset() is not None
+
+    def _asset(self) -> Optional[str]:
+        if not up.can_self_update(self.kind, self.platform):
+            return None
+        name = up.asset_name(self.platform)
+        if self._release is not None and name not in self._release.assets:
+            return None
+        return name
+
+    # ----------------------------------------------------------------- slots
+    def schedule_startup_check(self) -> None:
+        if self.enabled:
+            QTimer.singleShot(STARTUP_DELAY_MS, self, lambda: self.check(False))
+
+    @Slot(bool)
+    def check(self, manual: bool = True) -> None:
+        if self._state in ("checking", "installing") or (not manual and not self.enabled):
+            return
+        self._generation += 1
+        self._state = "checking"
+        self._manual = manual
+        worker = _CheckWorker(self._generation, self._current, self.fetch)
+        worker.found.connect(self._on_found)
+        worker.done.connect(self._on_done)
+        self._worker = worker
+        self.changed.emit()
+        worker.start()
+
+    @Slot(int, object)
+    def _on_found(self, generation: int, release: up.Release) -> None:
+        if generation != self._generation:
+            return
+        self._release = release
+        self._state = "available"
+        self._dismissed = False
+        self.changed.emit()
+
+    @Slot(int)
+    def _on_done(self, generation: int) -> None:
+        if generation != self._generation:
+            return
+        self._state = "current"
+        self.changed.emit()
+        if getattr(self, "_manual", False):
+            self.message.emit(self.tr("You have the latest version."), "success")
+
+    @Slot()
+    def dismiss(self) -> None:
+        self._dismissed = True
+        self.changed.emit()
+
+    @Slot()
+    def openReleasePage(self) -> None:  # noqa: N802
+        self._open_url(self.releaseUrl)
+
+    @Slot()
+    def install(self) -> None:
+        """Update in place when this is a standalone build, otherwise open the release page."""
+        asset = self._asset()
+        if self._release is None or asset is None:
+            self.openReleasePage()
+            return
+        if self._state == "installing":
+            return
+        self._state = "installing"
+        target = self.target or up.update_target(self.kind)
+        worker = _InstallWorker(self._release, asset, target, self.fetch)
+        worker.installed.connect(self._on_installed)
+        worker.failed.connect(self._on_install_failed)
+        self._worker = worker
+        self.changed.emit()
+        worker.start()
+
+    @Slot(str)
+    def _on_installed(self, path: str) -> None:
+        self._state = "installed"
+        self.changed.emit()
+        self.restart(path)
+
+    @Slot(str)
+    def _on_install_failed(self, reason: str) -> None:
+        self._state = "available"
+        self.changed.emit()
+        self.message.emit(
+            self.tr("The update could not be installed. Opening the download page instead."),
+            "error",
+        )
+        self.openReleasePage()

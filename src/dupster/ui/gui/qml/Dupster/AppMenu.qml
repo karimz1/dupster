@@ -31,6 +31,7 @@ Popup {
             delegate: Rectangle {
                 id: entry
                 required property var modelData
+                objectName: "menuItem_" + (modelData.value || "")
                 width: menu.availableWidth
                 height: modelData.separator ? 9 : (modelData.hint ? 54 : 40)
                 radius: 9

@@ -1,46 +1,27 @@
 from PySide6.QtCore import QObject
 
-from .helpers import pump, wait_for
+from .helpers import pump
 
 
-def test_every_screen_loads_without_qml_warnings(qapp, settings, library):
-    from dupster.ui.gui.app import create_engine
-    from dupster.ui.gui.controller import Controller
-
+def test_every_screen_loads_without_qml_warnings(qtbot, make_ui, library):
     root, _ = library
-    controller = Controller(folder=str(root), settings=settings)
-    controller.trash_fn = lambda path: None
-    engine = create_engine(controller)
-    warnings = []
-    engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
-    assert engine.rootObjects(), "Main.qml failed to load"
-    window = engine.rootObjects()[0]
-    pump(200)
-
+    controller, window, warnings = make_ui(root)
     controller.startScan()
-    pump(50)
-    wait_for(lambda: controller.page == "results")
+    qtbot.waitUntil(lambda: controller.page == "results", timeout=20_000)
     for mode in ("list", "grid", "compare"):
         controller.setViewMode(mode)
         pump(150)
     controller.setThemeMode("dark")
     pump(100)
-    dialog = window.findChild(QObject, "confirmDialog")
-    assert dialog is not None
+    assert window.findChild(QObject, "confirmDialog") is not None
+    assert window.findChild(QObject, "aboutDialog") is not None
     controller.removeMarked(True)
-    wait_for(lambda: controller.page == "done")
+    qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
     pump(200)
     controller.newScan()
     pump(200)
-
-    image = window.grabWindow()
-    assert image.width() > 0
+    assert window.grabWindow().width() > 0
     assert warnings == []
-    controller.shutdown()
-    # Tear the QML scene down before the backend it binds to.
-    engine.deleteLater()
-    del window, engine
-    pump(100)
 
 
 def test_icon_provider_tints_icons(qapp):

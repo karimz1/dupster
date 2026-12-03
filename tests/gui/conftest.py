@@ -57,3 +57,71 @@ def library(tmp_path, qapp):
         "unique": _write(root / "Docs" / "notes.txt", b"unique", 1_000_000),
     }
     return root, files
+
+
+class FakeDesktop:
+    """Records every URL, Trash and file-manager call instead of touching the OS."""
+
+    def __init__(self):
+        self.urls: list = []
+        self.trashed: list = []
+        self.trash_opened = 0
+
+    def open_url(self, url: str) -> None:
+        self.urls.append(url)
+
+    def trash(self, path: str) -> None:
+        self.trashed.append(path)
+        os.remove(path)  # behave like a real Trash: the file leaves its folder
+
+    def open_trash(self) -> bool:
+        self.trash_opened += 1
+        return True
+
+
+@pytest.fixture()
+def desktop():
+    return FakeDesktop()
+
+
+@pytest.fixture()
+def make_ui(qapp, settings, desktop):
+    """Build the real window around a controller whose OS hooks are fakes."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from dupster.application.updates import InstallKind
+    from dupster.ui.gui.app import create_engine
+    from dupster.ui.gui.controller import Controller
+
+    from .helpers import pump
+
+    made = []
+
+    def build(folder=None, fetch=None):
+        controller = Controller(folder=str(folder) if folder else None, settings=settings)
+        controller.trash_fn = desktop.trash
+        controller.open_url = desktop.open_url
+        controller.open_trash_fn = desktop.open_trash
+        updater = controller.updater
+        updater.kind = InstallKind.OTHER
+        updater.fetch = fetch or (lambda url: (_ for _ in ()).throw(OSError("offline")))
+        updater.restart = lambda path: None
+        engine = create_engine(controller)
+        warnings: list = []
+        engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
+        assert engine.rootObjects(), "Main.qml failed to load"
+        window = engine.rootObjects()[0]
+        pump(150)
+        made.append((controller, engine))
+        return controller, window, warnings
+
+    yield build
+
+    for controller, engine in made:
+        controller.shutdown()
+        for root in engine.rootObjects():
+            root.close()
+        # Tear the QML scene down while the backend it binds to still exists.
+        engine.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        pump(50)

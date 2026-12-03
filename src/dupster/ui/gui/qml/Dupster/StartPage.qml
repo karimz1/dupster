@@ -30,7 +30,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
         }
         Text {
-            text: qsTr("Pick a folder. Dupster finds identical copies, shows you every one, and only moves the copies you choose to the Trash.")
+            text: qsTr("Pick a folder. Dupster finds identical copies, shows you every one, and only moves the copies you choose to the %1.").arg(backend.trashName)
             font.family: Theme.font; font.pixelSize: Theme.textLg
             color: Theme.textMuted
             horizontalAlignment: Text.AlignHCenter
@@ -382,7 +382,7 @@ Item {
                         color: Theme.text
                     }
                     Text {
-                        text: qsTr("Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the Trash.")
+                        text: qsTr("Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the %1.").arg(backend.trashName)
                         font.family: Theme.font; font.pixelSize: Theme.textMd
                         color: Theme.textMuted
                         elide: Text.ElideRight
@@ -390,6 +390,7 @@ Item {
                     }
                 }
                 AppButton {
+                    objectName: "startScanButton"
                     large: true
                     text: qsTr("Start scan")
                     trailingIcon: "chevron-right"

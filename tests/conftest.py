@@ -6,8 +6,9 @@ import pytest
 
 from dupster.infrastructure.hashing import compute_file_hash
 
-# The desktop app tests need the optional gui extra (PySide6).
-collect_ignore = [] if importlib.util.find_spec("PySide6") else ["gui"]
+# The desktop app tests need the optional gui and gui-test extras.
+_GUI_DEPS = ("PySide6", "PIL", "pytestqt")
+collect_ignore = [] if all(importlib.util.find_spec(m) for m in _GUI_DEPS) else ["gui"]
 
 
 @pytest.fixture()
