@@ -84,6 +84,8 @@ class TestMacOSProtected:
             "/home/runner/work/project/file.py",  # CI runner
             # User temp dirs live under /private/var/folders — must NOT be blocked.
             "/private/var/folders/5w/abc123/T/pytest-123/file.bin",
+            # ... and through the /var symlink, which is how $TMPDIR reads.
+            "/var/folders/5w/abc123/T/tmp.abc/Test Photos/file 1.bin",
         ],
     )
     def test_user_paths_are_allowed(self, path):
