@@ -1,4 +1,4 @@
-; Dupster installer for Windows (amd64 and arm64), built with NSIS 3 and MUI2.
+﻿; Dupster installer for Windows (amd64 and arm64), built with NSIS 3 and MUI2.
 ;
 ;   makensis /DVERSION=0.2.0 /DVERSION_NUMERIC=0.2.0.0 /DARCH=amd64 ^
 ;            /DSOURCE=build\gui\installed\Dupster /DOUTFILE=dist\gui\dupster-setup-windows-amd64.exe ^
@@ -8,6 +8,8 @@
 ; default (no admin rights needed); "For everyone" installs to Program Files.
 ; Silent: /S, add /ALLUSERS for everyone. Uninstall silently with Uninstall.exe /S.
 
+; Saved as UTF-8 with a byte order mark, so makensis reads the quotes, German
+; and Chinese text correctly.
 Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
