@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Desktop app: the Start button sits in an action bar that is always visible, plus one on the "ready to scan" card; scrollbars are always visible when there is more to see. The start screen fits without scrolling at 1024x768.
+- Windows installer: crisp artwork on high-DPI screens. The welcome/finish sidebar and the header come in an exact size for 100, 125, 150, 175, 200 and 250 % display scale (drawn from the vector logo, only ever scaled down), the installer is per-monitor DPI aware and picks the set for its screen, and the icon has DIB frames from 16 to 128 px plus a 256 px PNG.
 - Desktop app: opens maximized (not full screen) and remembers whether you left it maximized and its size.
 - Desktop app: "Scan another folder" is now "Start a new search".
 - Desktop app: the "A tool by Karim Zouine" footer is gone; About says "An independent project by Karim Zouine, developed in his spare time."

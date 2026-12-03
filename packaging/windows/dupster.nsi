@@ -11,7 +11,10 @@
 ; Saved as UTF-8 with a byte order mark, so makensis reads the quotes, German
 ; and Chinese text correctly.
 Unicode true
+; Crisp on high-DPI screens: Windows does not stretch the window, and the
+; artwork comes in one exact size per display scale (see DpiBranding below).
 ManifestDPIAware true
+ManifestDPIAwareness "PerMonitorV2,System"
 SetCompressor /SOLID lzma
 
 !ifndef VERSION | ARCH | SOURCE | OUTFILE
@@ -57,10 +60,13 @@ Var ScopeAll
 !define MUI_ICON "..\icons\dupster.ico"
 !define MUI_UNICON "..\icons\dupster.ico"
 !define MUI_HEADERIMAGE
-!define MUI_HEADERIMAGE_BITMAP "header.bmp"
-!define MUI_HEADERIMAGE_UNBITMAP "header.bmp"
-!define MUI_WELCOMEFINISHPAGE_BITMAP "wizard.bmp"
-!define MUI_UNWELCOMEFINISHPAGE_BITMAP "wizard.bmp"
+; 100 % artwork; DpiBranding swaps in the set made for the screen's scale.
+!define MUI_HEADERIMAGE_BITMAP "branding\header-100.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "branding\header-100.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "branding\wizard-100.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "branding\wizard-100.bmp"
+!define MUI_CUSTOMFUNCTION_GUIINIT DpiBranding
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.DpiBranding
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_LANGDLL_REGISTRY_ROOT "HKCU"
@@ -161,6 +167,64 @@ Function Elevate
   ${EndIf}
   Quit
 FunctionEnd
+
+;---------------------------------------------------------------- high DPI
+; The window's DPI (Windows 10 1607+), else the system DPI. 96 is 100 %.
+!macro DPI_OF_WINDOW OUT
+  StrCpy ${OUT} 0
+  System::Call 'kernel32::GetModuleHandle(t "user32.dll") p .r8'
+  System::Call 'kernel32::GetProcAddress(p r8, m "GetDpiForWindow") p .r9'
+  ${If} $9 P<> 0
+    System::Call 'user32::GetDpiForWindow(p $HWNDPARENT) i .s'
+    Pop ${OUT}
+  ${EndIf}
+  ${If} ${OUT} < 96
+    System::Call 'user32::GetDC(p 0) p .r8'
+    System::Call 'gdi32::GetDeviceCaps(p r8, i 88) i .s' ; LOGPIXELSX
+    Pop ${OUT}
+    System::Call 'user32::ReleaseDC(p 0, p r8)'
+  ${EndIf}
+!macroend
+
+; Put the artwork for this scale where MUI loads it from, so the welcome and
+; finish pages and the header show an exact-size image instead of a stretched
+; 100 % one. Picks the smallest set that is at least as large (only ever
+; scaled down, by a pixel or two at odd scales).
+!macro BRANDING_FOR SCALE UN
+  !if "${UN}" == ""
+    File "/oname=$PLUGINSDIR\modern-wizard.bmp" "branding\wizard-${SCALE}.bmp"
+  !endif
+  File "/oname=$PLUGINSDIR\modern-header.bmp" "branding\header-${SCALE}.bmp"
+!macroend
+
+!macro DPI_BRANDING_FUNCTION UN
+Function ${UN}DpiBranding
+  Push $0
+  Push $8
+  Push $9
+  !insertmacro DPI_OF_WINDOW $0
+  InitPluginsDir
+  ${If} $0 > 216
+    !insertmacro BRANDING_FOR 250 "${UN}"
+  ${ElseIf} $0 > 168
+    !insertmacro BRANDING_FOR 200 "${UN}"
+  ${ElseIf} $0 > 144
+    !insertmacro BRANDING_FOR 175 "${UN}"
+  ${ElseIf} $0 > 120
+    !insertmacro BRANDING_FOR 150 "${UN}"
+  ${ElseIf} $0 > 96
+    !insertmacro BRANDING_FOR 125 "${UN}"
+  ${EndIf}
+  ${If} $0 > 96
+    SetBrandingImage /IMGID=1046 /RESIZETOFIT "$PLUGINSDIR\modern-header.bmp"
+  ${EndIf}
+  Pop $9
+  Pop $8
+  Pop $0
+FunctionEnd
+!macroend
+!insertmacro DPI_BRANDING_FUNCTION ""
+!insertmacro DPI_BRANDING_FUNCTION "un."
 
 Function .onInit
   SetRegView 64
