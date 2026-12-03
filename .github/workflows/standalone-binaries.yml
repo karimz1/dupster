@@ -258,6 +258,39 @@ jobs:
         shell: pwsh
         run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -AllUsers
 
+  installer-screenshots:
+    name: Installer screenshots
+    needs: gui
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging
+          sparse-checkout-cone-mode: true
+
+      - name: Download the installer
+        uses: actions/download-artifact@v8
+        with:
+          name: dupster-gui-windows-amd64
+          path: app
+
+      - name: Click through the installer pages
+        shell: pwsh
+        run: pwsh packaging/windows/installer-screenshots.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName installer-screenshots
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-screenshots
+          path: installer-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 3
+
   artifacts:
     name: List artifacts
     needs: [build, gui, gui-smoke]
