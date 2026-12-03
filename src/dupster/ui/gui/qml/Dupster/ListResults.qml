@@ -83,7 +83,7 @@ ListView {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: qsTr("%1 identical copies  ·  %2 each").arg(groupCard.count).arg(backend.formatSize(groupCard.size))
+                        text: qsTr("%Ln identical copies  ·  %1 each", "", groupCard.count).arg(backend.formatSize(groupCard.size))
                         font.family: Theme.font; font.pixelSize: Theme.textMd
                         color: Theme.textMuted
                     }

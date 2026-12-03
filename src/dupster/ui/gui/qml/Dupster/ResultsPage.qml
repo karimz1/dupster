@@ -48,15 +48,18 @@ Item {
                 spacing: 3
                 Layout.fillWidth: true
                 Text {
+                    objectName: "resultsTitle"
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     text: backend.groupCount > 0
-                          ? qsTr("We found %1 files with duplicates").arg(backend.formatCount(backend.groupCount))
+                          ? qsTr("We found %Ln file(s) with duplicates", "", backend.groupCount)
                           : qsTr("No duplicates found")
                     font.family: Theme.font; font.pixelSize: Theme.text2xl; font.weight: Font.Bold
                     font.letterSpacing: -0.4
                     color: Theme.text
                 }
                 Text {
-                    text: qsTr("In %1  ·  %2 files checked in %3").arg(backend.folderDisplay).arg(backend.formatCount(backend.filesScanned)).arg(backend.scanDurationText)
+                    text: qsTr("In %1  ·  %Ln file(s) checked in %2", "", backend.filesScanned).arg(backend.folderDisplay).arg(backend.scanDurationText)
                     font.family: Theme.font; font.pixelSize: Theme.textBase
                     color: Theme.textMuted
                     elide: Text.ElideMiddle
@@ -104,7 +107,7 @@ Item {
                 Layout.preferredWidth: 1
                 label: qsTr("Space you can free")
                 value: backend.formatSize(backend.reclaimableBytes)
-                caption: qsTr("if one copy of each is kept")
+                caption: qsTr("one copy of each kept · freed once the %1 is emptied").arg(backend.trashName)
                 iconName: "hard-drive"
                 tone: Theme.success
             }
@@ -114,7 +117,7 @@ Item {
                 highlight: true
                 label: qsTr("Selected for the %1").arg(backend.trashName)
                 value: backend.formatSize(backend.markedBytes)
-                caption: qsTr("%1 files").arg(backend.formatCount(backend.markedCount))
+                caption: qsTr("%Ln file(s)", "", backend.markedCount)
                 iconName: "trash-2"
                 tone: Theme.accent
             }
@@ -270,7 +273,7 @@ Item {
                     Layout.fillWidth: true
                     Text {
                         text: backend.markedCount > 0
-                              ? qsTr("%1 files selected  ·  %2 will be freed").arg(backend.formatCount(backend.markedCount)).arg(backend.formatSize(backend.markedBytes))
+                              ? qsTr("%Ln file(s) selected  ·  %1 will be freed", "", backend.markedCount).arg(backend.formatSize(backend.markedBytes))
                               : qsTr("No files selected")
                         font.family: Theme.font; font.pixelSize: Theme.textLg; font.weight: Font.DemiBold
                         color: Theme.text

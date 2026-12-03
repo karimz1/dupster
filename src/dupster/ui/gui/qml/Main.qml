@@ -8,8 +8,9 @@ ApplicationWindow {
     id: window
     width: 1440
     height: 900
-    minimumWidth: 1080
-    minimumHeight: 720
+    minimumWidth: 800
+    minimumHeight: 600
+    readonly property bool compactHeader: width < 1240
     visible: true
     title: qsTr("Dupster – Duplicate File Finder")
     color: Theme.bg
@@ -78,6 +79,7 @@ ApplicationWindow {
                 }
                 Text {
                     objectName: "headerVersion"
+                    visible: window.width >= 900
                     text: qsTr("Duplicate File Finder · v%1").arg(backend.appVersion)
                     font.family: Theme.font; font.pixelSize: Theme.textSm
                     color: Theme.textMuted
@@ -118,6 +120,7 @@ ApplicationWindow {
                             }
                         }
                         Text {
+                            visible: !window.compactHeader || parent.active
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.label
                             font.family: Theme.font; font.pixelSize: Theme.textMd
@@ -142,6 +145,7 @@ ApplicationWindow {
                 iconName: "heart"
                 text: qsTr("Support")
                 implicitHeight: 38
+                readonly property bool iconOnly: window.width < 1000
                 leftPadding: 12; rightPadding: 14
                 ToolTip.visible: hovered
                 ToolTip.delay: 500
@@ -150,6 +154,7 @@ ApplicationWindow {
                     spacing: 7
                     Icon { name: "heart"; size: 16; color: "#E11D48"; Layout.alignment: Qt.AlignVCenter }
                     Text {
+                        visible: !supportButton.iconOnly
                         text: supportButton.text
                         font.family: Theme.font; font.pixelSize: Theme.textMd; font.weight: Font.DemiBold
                         color: Theme.text
@@ -241,6 +246,7 @@ ApplicationWindow {
         target: backend
         function onPageChanged() { window.showPage(backend.page) }
         function onToast(message, tone) { toast.show(message, tone) }
+        function onToastAction(message, tone, slot) { toast.show(message, tone, slot) }
     }
     function showPage(page) {
         if (page === shownPage) return

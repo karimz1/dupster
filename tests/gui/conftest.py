@@ -17,7 +17,9 @@ def qapp():
 
 @pytest.fixture()
 def settings(tmp_path):
-    return QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    store = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    store.setValue("language", "en")  # tests read English text, whatever the runner's locale
+    return store
 
 
 def _write(p: Path, data: bytes, mtime: float) -> str:
@@ -60,19 +62,32 @@ def library(tmp_path, qapp):
 
 
 class FakeDesktop:
-    """Records every URL, Trash and file-manager call instead of touching the OS."""
+    """Records every URL, Trash and file-manager call instead of touching the OS.
 
-    def __init__(self):
+    The fake Trash is a freedesktop-style folder in the test's tmp dir, so
+    "Free up space now" can find and delete what was trashed.
+    """
+
+    def __init__(self, root: Path):
         self.urls: list = []
         self.trashed: list = []
+        self.locations: list = []
         self.trash_opened = 0
+        self.report_location = True
+        self.trash_dir = root / "Trash" / "files"
+        self.trash_dir.mkdir(parents=True)
 
     def open_url(self, url: str) -> None:
         self.urls.append(url)
 
-    def trash(self, path: str) -> None:
+    def trash(self, path: str):
+        import shutil
+
         self.trashed.append(path)
-        os.remove(path)  # behave like a real Trash: the file leaves its folder
+        target = self.trash_dir / f"{len(self.trashed)}-{os.path.basename(path)}"
+        shutil.move(path, target)  # the file leaves its folder, like a real Trash
+        self.locations.append(str(target))
+        return str(target) if self.report_location else None
 
     def open_trash(self) -> bool:
         self.trash_opened += 1
@@ -80,8 +95,8 @@ class FakeDesktop:
 
 
 @pytest.fixture()
-def desktop():
-    return FakeDesktop()
+def desktop(tmp_path):
+    return FakeDesktop(tmp_path / "fake-trash")
 
 
 @pytest.fixture()

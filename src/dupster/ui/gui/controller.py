@@ -16,6 +16,7 @@ from typing import Optional
 
 from PySide6.QtCore import (
     Property,
+    QDateTime,
     QFile,
     QObject,
     QSettings,
@@ -30,12 +31,14 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from dupster import __version__
 from dupster.application.cleanup import (
     CleanupReport,
+    PurgeReport,
     RemovalMode,
     TrashUnavailableError,
     UnsafePlanError,
     default_trash,
     execute_plan,
     plan_from_marks,
+    purge_trashed,
 )
 from dupster.application.scanner import find_duplicates_detailed_async
 from dupster.application.selection import FileInfo, KeepRule, marks_for_rule
@@ -43,10 +46,11 @@ from dupster.application.updates import REPO_URL
 from dupster.domain.filetypes import FileKind, kind_filter
 from dupster.domain.models import ScanCancelled
 from dupster.infrastructure.filesystem import is_hidden, open_file
-from dupster.ui.gui.models import GroupModel, GuiFile, GuiGroup, file_url, format_date
+from dupster.ui.gui.i18n import LANGUAGES, Language, resolve
+from dupster.ui.gui.models import GroupModel, GuiFile, GuiGroup, file_url
 from dupster.ui.gui.previews import image_dimensions, read_text, supports_text, thumb_url
+from dupster.ui.gui.recent_store import RecentStore
 from dupster.ui.gui.updater import Updater
-from dupster.utils.formatting import human_size
 
 MIN_SIZES = [0, 100 * 1024, 1024 * 1024, 10 * 1024 * 1024]
 SCAN_KINDS = {
@@ -56,7 +60,6 @@ SCAN_KINDS = {
     "audio": (FileKind.AUDIO,),
     "document": (FileKind.DOCUMENT,),
 }
-MAX_RECENT = 5
 # Progress from worker threads is coalesced to this rate before it reaches QML.
 PROGRESS_INTERVAL = 0.05
 DEFAULT_RULE = KeepRule.OLDEST
@@ -87,30 +90,36 @@ def open_system_trash() -> bool:
     return os.path.isdir(trash) and open_file(trash)
 
 
-def _qt_move_to_trash(path: str) -> bool:
-    result = QFile.moveToTrash(path)
-    return bool(result[0] if isinstance(result, tuple) else result)
+def _qt_move_to_trash(path: str) -> Optional[str]:
+    """Move to the Trash through Qt; return the new path inside the Trash, or None."""
+    handle = QFile(path)
+    if handle.moveToTrash():
+        return handle.fileName()  # Qt points the QFile at its new home in the Trash
+    return None
 
 
-def qt_trash(path: str) -> None:
+def qt_trash(path: str) -> Optional[str]:
     """Move `path` to the system Trash / Recycle Bin through Qt.
 
-    On Linux Qt only uses the freedesktop Trash when the data folder
-    (~/.local/share) already exists, so create it once before giving up; then
-    fall back to send2trash when that is installed.
+    Returns where the file ended up, so "Free up space now" can delete exactly
+    this file later. On Linux Qt only uses the freedesktop Trash when the data
+    folder (~/.local/share) already exists, so create it once before giving up;
+    then fall back to send2trash when that is installed (location unknown).
     """
-    if _qt_move_to_trash(path):
-        return
+    location = _qt_move_to_trash(path)
+    if location:
+        return location
     data_home = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
     if data_home and not os.path.isdir(data_home):
         with contextlib.suppress(OSError):
             os.makedirs(data_home, exist_ok=True)
-            if _qt_move_to_trash(path):
-                return
+            location = _qt_move_to_trash(path)
+            if location:
+                return location
     fallback = default_trash()
     if fallback is not None:
         fallback(path)
-        return
+        return None
     raise OSError("The system refused to move this file to the Trash.")
 
 
@@ -225,6 +234,46 @@ class RemovalWorker(QObject):
             self.failed.emit(str(exc) or exc.__class__.__name__)
 
 
+class PurgeWorker(QObject):
+    """Deletes, for good, exactly the files a removal just moved to the Trash."""
+
+    progressed = Signal(int, int)
+    finished = Signal(object)
+
+    def __init__(self, entries: list):
+        super().__init__()
+        self.entries = entries
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="dupster-gui-purge", daemon=True).start()
+
+    def _run(self) -> None:
+        report = purge_trashed(self.entries, on_progress=lambda d, t: self.progressed.emit(d, t))
+        self.finished.emit(report)
+
+
+def _trash_readable(entries: list) -> bool:
+    """Can Dupster see its files inside the Trash? (macOS may refuse without Full Disk Access.)"""
+    for entry in entries[:3]:
+        try:
+            os.lstat(entry.location)
+            return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return False
+    return False
+
+
+def _default_recent_db(settings: QSettings) -> str:
+    """Next to an .ini settings file (tests, portable use), else in the app data folder."""
+    if settings.format() == QSettings.Format.IniFormat and settings.fileName():
+        folder = os.path.dirname(settings.fileName())
+    else:
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+    return os.path.join(folder, "recent.sqlite3")
+
+
 class Controller(QObject):
     pageChanged = Signal()
     setupChanged = Signal()
@@ -234,9 +283,17 @@ class Controller(QObject):
     viewChanged = Signal()
     removalChanged = Signal()
     themeChanged = Signal()
+    languageChanged = Signal()
     toast = Signal(str, str)
+    # message, tone, and the slot name an "Undo" button in the toast should call
+    toastAction = Signal(str, str, str)
 
-    def __init__(self, folder: Optional[str] = None, settings: Optional[QSettings] = None):
+    def __init__(
+        self,
+        folder: Optional[str] = None,
+        settings: Optional[QSettings] = None,
+        recent_db: Optional[str] = None,
+    ):
         super().__init__()
         self._settings = settings or QSettings()
         self._page = "start"
@@ -245,6 +302,16 @@ class Controller(QObject):
         self._min_size_index = 0
         self._skip_hidden = True
         self._theme = str(self._settings.value("theme", "system"))
+        self.engine = None  # set by create_engine, so a language switch can retranslate QML
+        self._language = str(self._settings.value("language", "system"))
+        self._lang = Language(self)
+        self._lang.apply(resolve(self._language))
+        self._recent_store = RecentStore(recent_db or _default_recent_db(self._settings))
+        self._recent_undo: list = []
+        legacy = self._settings.value("recentFolders", [])
+        if legacy and not self._recent_store.entries():
+            self._recent_store.import_paths([legacy] if isinstance(legacy, str) else list(legacy))
+            self._settings.remove("recentFolders")
         # scan
         self._generation = 0
         self._worker: Optional[ScanWorker] = None
@@ -261,6 +328,7 @@ class Controller(QObject):
         # results
         self._marked: set = set()
         self._model = GroupModel(self._marked, self)
+        self._model.date_fn = self._format_date
         self._files_seen = 0
         self._scan_seconds = 0.0
         self._filter_text = ""
@@ -276,6 +344,11 @@ class Controller(QObject):
         self._removal_done = 0
         self._removal_total = 0
         self._report: Optional[CleanupReport] = None
+        self._trashed: list = []  # TrashedFile entries "Free up space now" may delete
+        self._can_purge = False
+        self._purge: Optional[PurgeReport] = None
+        self._purger: Optional[PurgeWorker] = None
+        self._purging = False
         self.trash_fn = qt_trash
         # Hooks the tests replace so nothing leaves the test process.
         self.open_url = open_url
@@ -314,9 +387,68 @@ class Controller(QObject):
     def updater(self) -> Updater:
         return self._updater
 
-    @Property(str, constant=True)
+    @Property(str, notify=languageChanged)
     def trashName(self) -> str:  # noqa: N802
-        return self.tr("Recycle Bin") if sys.platform == "win32" else self.tr("Trash")
+        if sys.platform == "win32":
+            return self.tr("Recycle Bin")
+        if sys.platform == "darwin":
+            return self.tr("Trash", "macOS Finder")
+        return self.tr("Trash", "Linux desktop")
+
+    # -------------------------------------------------------------- language
+    @Property(str, notify=languageChanged)
+    def language(self) -> str:
+        """The user's choice: "system" or a language code."""
+        return self._language
+
+    @Property(str, notify=languageChanged)
+    def languageCode(self) -> str:  # noqa: N802
+        return self._lang.code
+
+    @Property("QVariantList", notify=languageChanged)
+    def languages(self) -> list:
+        items = [{"value": "system", "label": self.tr("Match system")}]
+        return items + [{"value": code, "label": label} for code, label in LANGUAGES]
+
+    @Slot(str)
+    def setLanguage(self, choice: str) -> None:  # noqa: N802
+        if choice != "system" and choice not in {c for c, _ in LANGUAGES}:
+            return
+        self._language = choice
+        self._settings.setValue("language", choice)
+        self._lang.apply(resolve(choice))
+        if self.engine is not None:
+            self.engine.retranslate()
+        self._model.refresh_all()
+        for signal in (
+            self.languageChanged,
+            self.setupChanged,
+            self.scanChanged,
+            self.resultsChanged,
+            self.selectionChanged,
+            self.viewChanged,
+            self.removalChanged,
+        ):
+            signal.emit()
+        self._updater.changed.emit()
+
+    def _format_date(self, ts: float) -> str:
+        # Translators: a QDateTime format, e.g. "d. MMM yyyy · HH:mm" in German.
+        return self._lang.datetime(ts, self.tr("MMM d, yyyy · HH:mm"))
+
+    @Slot(float, result=str)
+    def formatWhen(self, ts: float) -> str:  # noqa: N802
+        """ "Today, 14:02", "Yesterday, 09:10" or a date, for the recent list."""
+        if not ts:
+            return ""
+        then = QDateTime.fromSecsSinceEpoch(int(ts))
+        days = then.date().daysTo(QDateTime.currentDateTime().date())
+        clock = self._lang.locale.toString(then.time(), "HH:mm")
+        if days == 0:
+            return self.tr("Today, %1").replace("%1", clock)
+        if days == 1:
+            return self.tr("Yesterday, %1").replace("%1", clock)
+        return self._lang.datetime(ts, self.tr("MMM d, yyyy"))
 
     @Slot()
     def openRepo(self) -> None:  # noqa: N802
@@ -381,24 +513,46 @@ class Controller(QObject):
 
     @Property("QVariantList", notify=setupChanged)
     def recentFolders(self) -> list:  # noqa: N802
-        return [
-            {
-                "path": p,
-                "name": os.path.basename(p.rstrip(os.sep)) or p,
-                "display": self.prettyPath(p),
-            }
-            for p in self._recent()
-            if os.path.isdir(p)
-        ]
+        out = []
+        for entry in self._recent_store.entries():
+            out.append(
+                {
+                    "path": entry.path,
+                    "name": os.path.basename(entry.path.rstrip("/\\")) or entry.path,
+                    "display": self.prettyPath(entry.path),
+                    "exists": entry.exists,
+                    "when": self.formatWhen(entry.last_used),
+                }
+            )
+        return out
 
-    @Property("QVariantList", constant=True)
+    @Slot(str)
+    def removeRecent(self, path: str) -> None:  # noqa: N802
+        self._recent_store.remove(path)
+        self.setupChanged.emit()
+
+    @Slot()
+    def clearRecent(self) -> None:  # noqa: N802
+        self._recent_undo = self._recent_store.clear()
+        self.setupChanged.emit()
+        if self._recent_undo:
+            self.toastAction.emit(self.tr("Recent folders cleared."), "info", "undoClearRecent")
+
+    @Slot()
+    def undoClearRecent(self) -> None:  # noqa: N802
+        if self._recent_undo:
+            self._recent_store.restore(self._recent_undo)
+            self._recent_undo = []
+            self.setupChanged.emit()
+
+    @Property("QVariantList", notify=languageChanged)
     def quickPlaces(self) -> list:  # noqa: N802
         places = [
-            ("Pictures", QStandardPaths.StandardLocation.PicturesLocation, "image"),
-            ("Downloads", QStandardPaths.StandardLocation.DownloadLocation, "download"),
-            ("Documents", QStandardPaths.StandardLocation.DocumentsLocation, "file-text"),
-            ("Desktop", QStandardPaths.StandardLocation.DesktopLocation, "monitor"),
-            ("Home", QStandardPaths.StandardLocation.HomeLocation, "house"),
+            (self.tr("Pictures"), QStandardPaths.StandardLocation.PicturesLocation, "image"),
+            (self.tr("Downloads"), QStandardPaths.StandardLocation.DownloadLocation, "download"),
+            (self.tr("Documents"), QStandardPaths.StandardLocation.DocumentsLocation, "file-text"),
+            (self.tr("Desktop"), QStandardPaths.StandardLocation.DesktopLocation, "monitor"),
+            (self.tr("Home"), QStandardPaths.StandardLocation.HomeLocation, "house"),
         ]
         out = []
         for name, location, icon in places:
@@ -407,15 +561,8 @@ class Controller(QObject):
                 out.append({"name": name, "path": path, "icon": icon})
         return out
 
-    def _recent(self) -> list:
-        value = self._settings.value("recentFolders", [])
-        if isinstance(value, str):
-            value = [value]
-        return [str(v) for v in (value or [])]
-
     def _remember(self, folder: str) -> None:
-        recent = [folder] + [p for p in self._recent() if p != folder]
-        self._settings.setValue("recentFolders", recent[:MAX_RECENT])
+        self._recent_store.add(folder)
 
     @Slot(str)
     def chooseFolder(self, value: str) -> None:  # noqa: N802
@@ -607,7 +754,7 @@ class Controller(QObject):
 
     @Property(str, notify=resultsChanged)
     def scanDurationText(self) -> str:  # noqa: N802
-        return f"{self._scan_seconds:.1f} s"
+        return self.tr("%1 s", "seconds").replace("%1", self._lang.number(self._scan_seconds))
 
     @Property(int, notify=resultsChanged)
     def markedCount(self) -> int:  # noqa: N802
@@ -806,7 +953,7 @@ class Controller(QObject):
             "fileUrl": file_url(f.path),
             "previewKind": f.preview,
             "size": float(f.size),
-            "modified": format_date(f.mtime),
+            "modified": self._format_date(f.mtime),
             "kind": group.kind.value,
             "isImage": f.preview == "image",
             "marked": f.path in self._marked,
@@ -921,6 +1068,9 @@ class Controller(QObject):
         self._removing = False
         self._removal = None
         self._report = report
+        self._purge = None
+        self._trashed = list(report.trashed)
+        self._can_purge = bool(self._trashed) and _trash_readable(self._trashed)
         if not report.dry_run:
             removed = set(report.removed)
             self._marked.difference_update(removed)
@@ -961,7 +1111,57 @@ class Controller(QObject):
                 for p, why in r.failed[:50]
             ],
             "failedCount": len(r.failed),
+            "purged": self._purge is not None,
+            "purgedBytes": float(self._purge.bytes_freed) if self._purge else 0.0,
+            "purgedCount": len(self._purge.removed) if self._purge else 0,
         }
+
+    # ------------------------------------------------------ free up space
+    @Property(bool, notify=removalChanged)
+    def canFreeUpSpace(self) -> bool:  # noqa: N802
+        """True when the files just trashed can be found again and deleted for good."""
+        return self._can_purge and bool(self._trashed) and self._purge is None
+
+    @Property(int, notify=removalChanged)
+    def trashedCount(self) -> int:  # noqa: N802
+        return len(self._trashed)
+
+    @Property(float, notify=removalChanged)
+    def trashedBytes(self) -> float:  # noqa: N802
+        return float(sum(t.size for t in self._trashed))
+
+    @Property(bool, notify=removalChanged)
+    def purging(self) -> bool:
+        return self._purging
+
+    @Slot()
+    def freeUpSpace(self) -> None:  # noqa: N802
+        if not self.canFreeUpSpace or self._purging:
+            return
+        self._purging = True
+        worker = PurgeWorker(list(self._trashed))
+        worker.finished.connect(self._on_purged)
+        self._purger = worker
+        self.removalChanged.emit()
+        worker.start()
+
+    @Slot(object)
+    def _on_purged(self, report: PurgeReport) -> None:
+        self._purging = False
+        self._purger = None
+        self._purge = report
+        gone = set(report.removed)
+        self._trashed = [t for t in self._trashed if t.original not in gone]
+        self.removalChanged.emit()
+        if report.failed:
+            self.toast.emit(
+                self.tr(
+                    "%Ln file(s) could not be deleted and are still in the Trash.",
+                    "",
+                    len(report.failed),
+                ),
+                "error",
+            )
 
     @Slot()
     def backToResults(self) -> None:  # noqa: N802
@@ -976,12 +1176,11 @@ class Controller(QObject):
     # --------------------------------------------------------------- helpers
     @Slot(float, result=str)
     def formatSize(self, n: float) -> str:  # noqa: N802
-        text = human_size(int(n))
-        return text.replace(".0 B", " B")
+        return self._lang.size(n)
 
     @Slot(int, result=str)
     def formatCount(self, n: int) -> str:  # noqa: N802
-        return f"{n:,}"
+        return self._lang.count(n)
 
     @Slot(str, result=str)
     def prettyPath(self, path: str) -> str:  # noqa: N802

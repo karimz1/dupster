@@ -7,6 +7,9 @@ Rectangle {
     property real bytes: 0
     property bool upcoming: false      // true in the confirm dialog, before anything moved
     property bool showButton: true
+    property bool canFree: false        // Dupster can find its files in the Trash again
+    property bool busy: false
+    signal freeRequested()
     readonly property string bin: backend.trashName
 
     implicitHeight: row.implicitHeight + 28
@@ -44,21 +47,36 @@ Rectangle {
                 Layout.fillWidth: true
                 text: hint.upcoming
                       ? qsTr("To actually free up the space, empty your %1 afterwards.").arg(hint.bin)
-                      : qsTr("To actually free up the space, empty your %1.").arg(hint.bin)
+                      : (hint.canFree ? qsTr("To actually free up the space, empty your %1, or free it up now. Only these copies are deleted.").arg(hint.bin)
+                                      : qsTr("To actually free up the space, empty your %1.").arg(hint.bin))
                 wrapMode: Text.WordWrap
                 font.family: Theme.font; font.pixelSize: Theme.textMd
                 lineHeight: 1.2
                 color: Theme.textMuted
             }
         }
-        AppButton {
-            objectName: "openTrashButton"
+        ColumnLayout {
             visible: hint.showButton
             Layout.alignment: Qt.AlignVCenter
-            variant: "secondary"
-            iconName: "trash-2"
-            text: qsTr("Open %1").arg(hint.bin)
-            onClicked: backend.openTrash()
+            spacing: 8
+            AppButton {
+                objectName: "freeUpSpaceButton"
+                visible: hint.canFree
+                Layout.fillWidth: true
+                variant: "danger"
+                iconName: "hard-drive"
+                enabled: !hint.busy
+                text: hint.busy ? qsTr("Freeing up space …") : qsTr("Free up space now")
+                onClicked: hint.freeRequested()
+            }
+            AppButton {
+                objectName: "openTrashButton"
+                Layout.fillWidth: true
+                variant: hint.canFree ? "ghost" : "secondary"
+                iconName: "trash-2"
+                text: qsTr("Open %1").arg(hint.bin)
+                onClicked: backend.openTrash()
+            }
         }
     }
 }

@@ -199,3 +199,128 @@ def test_plan_from_dicts_and_marks(group):
     every = plan_from_marks([(1, [keep, dup1], 1000)], {keep, dup1})
     with pytest.raises(UnsafePlanError):
         execute_plan(every, dry_run=True)
+
+
+# ------------------------------------------------------------ free up space
+from dupster.application.cleanup import (  # noqa: E402
+    TrashedFile,
+    is_trash_location,
+    purge_trashed,
+    trash_companions,
+)
+
+
+class FreedesktopTrash:
+    """Moves files into a freedesktop-style Trash folder and reports where."""
+
+    def __init__(self, root):
+        self.files = root / ".local" / "share" / "Trash" / "files"
+        self.info = root / ".local" / "share" / "Trash" / "info"
+        self.files.mkdir(parents=True)
+        self.info.mkdir(parents=True)
+
+    def __call__(self, path):
+        import shutil
+
+        name = os.path.basename(path)
+        target = self.files / name
+        n = 1
+        while target.exists():
+            n += 1
+            target = self.files / f"{name}.{n}"
+        shutil.move(path, target)
+        (self.info / (target.name + ".trashinfo")).write_text(f"[Trash Info]\nPath={path}\n")
+        return str(target)
+
+
+def _pair(tmp_path, name, data=b"same content " * 100):
+    keep = tmp_path / "keep" / name
+    copy = tmp_path / "copy" / name
+    for p in (keep, copy):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    return str(keep), str(copy)
+
+
+def test_trashing_records_where_each_file_went_and_purge_deletes_only_those(tmp_path):
+    trash = FreedesktopTrash(tmp_path / "home")
+    unrelated = trash.files / "holiday.jpg"
+    unrelated.write_bytes(b"not from dupster")
+    keep, copy = _pair(tmp_path, "a.txt")
+    keep2, copy2 = _pair(tmp_path, "b.txt", b"other " * 50)
+    report = execute_plan(
+        [
+            PlanItem(group=1, keep=(keep,), remove=(copy,)),
+            PlanItem(group=2, keep=(keep2,), remove=(copy2,)),
+        ],
+        trash=trash,
+    )
+    assert [t.original for t in report.trashed] == [copy, copy2]
+    assert all(os.path.exists(t.location) for t in report.trashed)
+
+    purge = purge_trashed(report.trashed)
+    assert purge.removed == [copy, copy2]
+    assert purge.bytes_freed == len(b"same content " * 100) + len(b"other " * 50)
+    assert not any(os.path.exists(t.location) for t in report.trashed)
+    assert list(trash.info.iterdir()) == []  # .trashinfo entries removed too
+    assert unrelated.exists()  # the rest of the Trash is untouched
+    assert os.path.exists(keep) and os.path.exists(keep2)
+
+
+def test_purge_leaves_restored_replaced_or_changed_files_alone(tmp_path):
+    trash = FreedesktopTrash(tmp_path / "home")
+    pairs = [_pair(tmp_path / str(i), f"f{i}.txt") for i in range(3)]
+    report = execute_plan(
+        [PlanItem(group=i, keep=(k,), remove=(c,)) for i, (k, c) in enumerate(pairs)], trash=trash
+    )
+    restored, replaced, changed = report.trashed
+    os.replace(restored.location, restored.original)  # user restored it from the Trash
+    os.remove(replaced.location)
+    with open(replaced.location, "wb") as fh:  # something else now has that name
+        fh.write(b"x" * replaced.size)
+    os.utime(replaced.location, ns=(1, 1))
+    with open(changed.location, "ab") as fh:
+        fh.write(b"edited")
+
+    purge = purge_trashed(report.trashed)
+    assert purge.removed == [] and purge.bytes_freed == 0
+    reasons = dict(purge.failed)
+    assert "no longer in the Trash" in reasons[restored.original]
+    assert "could not be matched" in reasons[replaced.original]
+    assert "changed" in reasons[changed.original]
+    assert os.path.exists(restored.original)
+    assert os.path.exists(replaced.location) and os.path.exists(changed.location)
+
+
+def test_purge_refuses_paths_outside_a_trash(tmp_path):
+    victim = tmp_path / "Documents" / "important.txt"
+    victim.parent.mkdir()
+    victim.write_text("keep me")
+    st = victim.stat()
+    entry = TrashedFile(str(victim), str(victim), st.st_size, st.st_dev, st.st_ino, st.st_mtime_ns)
+    purge = purge_trashed([entry])
+    assert purge.removed == [] and victim.exists()
+    assert "not in the Trash" in purge.failed[0][1]
+
+
+def test_unknown_trash_location_is_not_recorded(tmp_path):
+    keep, copy = _pair(tmp_path, "c.txt")
+    report = execute_plan([PlanItem(group=1, keep=(keep,), remove=(copy,))], trash=os.remove)
+    assert report.removed == [copy] and report.trashed == []
+
+
+def test_trash_locations_and_companions_per_os():
+    assert is_trash_location("/home/k/.local/share/Trash/files/a.jpg")
+    assert is_trash_location("/media/usb/.Trash-1000/files/a.jpg")
+    assert is_trash_location("/Users/k/.Trash/a.jpg")
+    assert is_trash_location("/Volumes/USB/.Trashes/501/a.jpg")
+    assert is_trash_location("C:\\$Recycle.Bin\\S-1-5-21-1\\$RAB12CD.jpg")
+    assert not is_trash_location("/home/k/Pictures/a.jpg")
+    assert not is_trash_location("/home/k/Trash/a.jpg")
+    assert not is_trash_location("/home/k/.local/share/Trash/files")
+    assert trash_companions("/h/.local/share/Trash/files/a.jpg") == [
+        os.path.join("/h/.local/share/Trash", "info", "a.jpg.trashinfo")
+    ]
+    win = "C:\\$Recycle.Bin\\S-1\\$RAB12CD.jpg"
+    folder = os.path.split(win)[0]
+    assert os.path.join(folder, "$IAB12CD.jpg") in trash_companions(win) or os.sep == "/"

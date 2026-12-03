@@ -40,7 +40,7 @@ Item {
                 Layout.topMargin: 24
                 objectName: "doneTitle"
                 text: page.dry ? qsTr("Dry run finished, nothing was changed")
-                               : qsTr("All done! %1 copies cleaned up").arg(backend.formatCount(page.r.removed || 0))
+                               : qsTr("All done! %Ln copies cleaned up", "", page.r.removed || 0)
                 font.family: Theme.font; font.pixelSize: Theme.text2xl; font.weight: Font.Bold
                 color: Theme.text
             }
@@ -51,7 +51,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: page.dry
-                      ? qsTr("%1 files (%2) would be moved to the %3. Go back to make it real.").arg(backend.formatCount(page.r.removed || 0)).arg(backend.formatSize(page.r.bytes || 0)).arg(backend.trashName)
+                      ? qsTr("%Ln file(s) (%1) would be moved to the %2. Go back to make it real.", "", page.r.removed || 0).arg(backend.formatSize(page.r.bytes || 0)).arg(backend.trashName)
                       : qsTr("Changed your mind? You can restore them from the %1 at any time.").arg(backend.trashName)
                 font.family: Theme.font; font.pixelSize: Theme.textBase
                 lineHeight: 1.25
@@ -60,10 +60,38 @@ Item {
 
             TrashHint {
                 objectName: "doneTrashHint"
-                visible: !page.dry && (page.r.removed || 0) > 0
+                visible: !page.dry && (page.r.removed || 0) > 0 && !page.r.purged
                 Layout.fillWidth: true
                 Layout.topMargin: 24
-                bytes: page.r.bytes || 0
+                bytes: backend.trashedCount > 0 ? backend.trashedBytes : (page.r.bytes || 0)
+                canFree: backend.canFreeUpSpace
+                busy: backend.purging
+                onFreeRequested: freeDialog.open()
+            }
+
+            // After "Free up space now": the space is really back.
+            Rectangle {
+                objectName: "freedCard"
+                visible: !!page.r.purged && (page.r.purgedCount || 0) > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 24
+                implicitHeight: 64
+                radius: 14
+                color: Theme.successSoft
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 12
+                    Icon { name: "circle-check-big"; size: 22; color: Theme.success }
+                    Text {
+                        objectName: "freedText"
+                        Layout.fillWidth: true
+                        text: qsTr("%1 freed. The copies are deleted for good.").arg(backend.formatSize(page.r.purgedBytes || 0))
+                        wrapMode: Text.WordWrap
+                        font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                        color: Theme.text
+                    }
+                }
             }
 
             Rectangle {
@@ -82,7 +110,7 @@ Item {
                         spacing: 8
                         Icon { name: "triangle-alert"; size: 16; color: Theme.warning }
                         Text {
-                            text: qsTr("%1 files were skipped").arg(page.r.failedCount || 0)
+                            text: qsTr("%Ln file(s) were skipped", "", page.r.failedCount || 0)
                             font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
                             color: Theme.text
                         }
@@ -120,4 +148,6 @@ Item {
             }
         }
     }
+
+    FreeSpaceDialog { id: freeDialog; objectName: "freeSpaceDialog" }
 }

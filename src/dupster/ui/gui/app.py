@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QCoreApplication, Qt, QUrl
+from PySide6.QtCore import QCoreApplication, QObject, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -18,16 +18,41 @@ HERE = Path(__file__).resolve().parent
 QML_DIR = HERE / "qml"
 ASSETS = HERE / "assets"
 FONT_FAMILY = "Inter"
+CJK_FAMILY = "Dupster Sans SC"
+# Used for characters Inter does not have, in this order. The bundled Chinese
+# font comes first so the app looks the same everywhere; the system fonts after
+# it cover rarer characters in file names.
+FALLBACK_FAMILIES = [
+    CJK_FAMILY,
+    "PingFang SC",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    "Noto Sans CJK SC",
+    "Source Han Sans SC",
+    "WenQuanYi Micro Hei",
+]
 
 
 def load_fonts() -> str:
-    """Register the bundled Inter font so every OS renders the same typography."""
+    """Register the bundled fonts so every OS renders the same typography."""
     family = None
-    for font in sorted((ASSETS / "fonts").glob("*.ttf")):
+    fonts = ASSETS / "fonts"
+    for font in sorted([*fonts.glob("*.ttf"), *fonts.glob("*.otf")]):
         font_id = QFontDatabase.addApplicationFont(str(font))
         families = QFontDatabase.applicationFontFamilies(font_id) if font_id >= 0 else []
-        family = family or (families[0] if families else None)
-    return family or FONT_FAMILY
+        if families and families[0] == FONT_FAMILY:
+            family = FONT_FAMILY
+    family = family or FONT_FAMILY
+    QFont.insertSubstitutions(family, FALLBACK_FAMILIES)
+    return family
+
+
+def _throwaway_settings() -> QSettings:
+    """Keep the self-test from touching the user's settings and recent folders."""
+    import tempfile
+
+    folder = tempfile.mkdtemp(prefix="dupster-self-test-")
+    return QSettings(str(Path(folder) / "settings.ini"), QSettings.Format.IniFormat)
 
 
 def create_app(argv: Optional[list] = None) -> QGuiApplication:
@@ -47,6 +72,7 @@ def create_app(argv: Optional[list] = None) -> QGuiApplication:
     QCoreApplication.setApplicationVersion(__version__)
     app.setWindowIcon(QIcon(str(ASSETS / "dupster-mark.svg")))
     font = QFont(load_fonts())
+    font.setFamilies([font.family(), *FALLBACK_FAMILIES])
     font.setPixelSize(14)
     font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     app.setFont(font)
@@ -63,18 +89,66 @@ def create_engine(controller: Controller) -> QQmlApplicationEngine:
     engine.rootContext().setContextProperty(
         "logoUrl", QUrl.fromLocalFile(str(ASSETS / "dupster-mark.svg"))
     )
+    controller.engine = engine
     engine.load(QUrl.fromLocalFile(str(QML_DIR / "Main.qml")))
     return engine
 
 
-def run_app(folder: Optional[str] = None, argv: Optional[list] = None) -> int:
+def self_test_report(engine: QQmlApplicationEngine) -> list:
+    """What `dupster gui --self-test` checks once the window is up."""
+    problems = []
+    roots = engine.rootObjects()
+    if not roots:
+        return ["the main window did not load"]
+    window = roots[0]
+    if not window.isVisible():
+        problems.append("the main window is not visible")
+    if window.findChild(QObject, "startTitle") is None:
+        problems.append("the start page is missing")
+    if QFontDatabase.families().count(FONT_FAMILY) == 0:
+        problems.append("the Inter font is missing")
+    if CJK_FAMILY not in QFontDatabase.families():
+        problems.append("the Chinese font is missing")
+    from PIL import features
+
+    for codec in ("jpg", "webp"):
+        if not features.check(codec):
+            problems.append(f"Pillow cannot read {codec}")
+    try:
+        import pillow_heif  # noqa: F401
+    except ImportError:
+        print("self-test: note: HEIC previews are not available", file=sys.stderr)
+    return problems
+
+
+def run_app(
+    folder: Optional[str] = None, argv: Optional[list] = None, self_test: bool = False
+) -> int:
     app = create_app(argv)
-    controller = Controller(folder=folder)
+    settings = QSettings() if not self_test else _throwaway_settings()
+    controller = Controller(folder=folder, settings=settings)
     engine = create_engine(controller)
     if not engine.rootObjects():
         print("Dupster could not load its window.", file=sys.stderr)
         return 1
     app.aboutToQuit.connect(controller.shutdown)
+    if self_test:
+        result = {"code": 1}
+
+        def finish(engine=engine) -> None:
+            problems = self_test_report(engine)
+            for problem in problems:
+                print(f"self-test: {problem}", file=sys.stderr)
+            if not problems:
+                print(f"Dupster {__version__} self-test passed ({QGuiApplication.platformName()})")
+            result["code"] = 1 if problems else 0
+            app.quit()
+
+        QTimer.singleShot(1500, finish)
+        app.exec()
+        controller.shutdown()
+        del engine
+        return result["code"]
     controller.updater.schedule_startup_check()
     code = app.exec()
     controller.shutdown()

@@ -12,6 +12,10 @@ plan of `PlanItem`s (what to keep, what to remove) and hands it to
     only when asked to, and
   * can do a dry run that reports exactly what would happen without touching
     anything.
+
+Files moved to the Trash are remembered with their new location, so
+`purge_trashed` can later delete exactly those files for good (and nothing
+else in the Trash) once the user asks to free the space.
 """
 
 import os
@@ -23,7 +27,9 @@ from typing import Optional
 
 from dupster.infrastructure.safety import is_os_protected
 
-TrashFn = Callable[[str], None]
+# Moves a file to the Trash. May return the file's new path inside the Trash,
+# which makes a later "free up space now" possible; None means "unknown".
+TrashFn = Callable[[str], Optional[str]]
 ProgressFn = Callable[[int, int], None]
 
 
@@ -51,6 +57,18 @@ class PlanItem:
     expected_size: int = 0
 
 
+@dataclass(frozen=True)
+class TrashedFile:
+    """A file Dupster moved to the Trash, and how to recognise it there."""
+
+    original: str
+    location: str
+    size: int
+    device: int = 0
+    inode: int = 0
+    mtime_ns: int = 0
+
+
 @dataclass
 class CleanupReport:
     mode: RemovalMode
@@ -58,6 +76,7 @@ class CleanupReport:
     removed: list[str] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     bytes_reclaimed: int = 0
+    trashed: list[TrashedFile] = field(default_factory=list)
 
     @property
     def removed_count(self) -> int:
@@ -197,7 +216,19 @@ def execute_plan(
             if problem is None and not dry_run:
                 try:
                     if mode is RemovalMode.TRASH:
-                        trash(path)  # type: ignore[misc]
+                        before = os.lstat(path)
+                        location = trash(path)  # type: ignore[misc]
+                        if isinstance(location, str) and location and location != path:
+                            report.trashed.append(
+                                TrashedFile(
+                                    original=path,
+                                    location=location,
+                                    size=before.st_size,
+                                    device=before.st_dev,
+                                    inode=before.st_ino,
+                                    mtime_ns=before.st_mtime_ns,
+                                )
+                            )
                     else:
                         os.remove(path)
                 except Exception as exc:  # noqa: BLE001 - report every OS refusal
@@ -212,4 +243,108 @@ def execute_plan(
             done += 1
             if on_progress is not None:
                 on_progress(done, total)
+    return report
+
+
+# ------------------------------------------------------------ free up space
+@dataclass
+class PurgeReport:
+    removed: list[str] = field(default_factory=list)  # original paths
+    failed: list[tuple[str, str]] = field(default_factory=list)
+    bytes_freed: int = 0
+
+
+def _parts(path: str) -> list[str]:
+    return [p for p in os.path.normpath(path).replace("\\", "/").split("/") if p]
+
+
+def is_trash_location(path: str) -> bool:
+    """True for a path inside a system Trash / Recycle Bin folder."""
+    parts = _parts(path)
+    lowered = [p.lower() for p in parts]
+    for i, part in enumerate(lowered[:-1]):
+        # freedesktop: ~/.local/share/Trash/files/x or <mount>/.Trash-1000/files/x
+        nxt = lowered[i + 1]
+        if (
+            (part == "trash" or part.startswith(".trash-"))
+            and nxt == "files"
+            and i + 2 < len(parts)
+        ):
+            return True
+        if part == ".trash":  # macOS ~/.Trash/x, <volume>/.Trashes/<uid>/x
+            return True
+        if part == ".trashes":
+            return True
+        if part == "$recycle.bin":  # Windows <drive>:\$Recycle.Bin\<SID>\$Rxxxxxx.ext
+            return True
+    return False
+
+
+def trash_companions(location: str) -> list[str]:
+    """Bookkeeping files the Trash keeps next to a trashed file."""
+    folder, name = os.path.split(location)
+    out = []
+    if os.path.basename(folder).lower() == "files":  # freedesktop .trashinfo
+        out.append(os.path.join(os.path.dirname(folder), "info", name + ".trashinfo"))
+    if name.upper().startswith("$R") and "$recycle.bin" in location.lower():
+        out.append(os.path.join(folder, "$I" + name[2:]))
+    return out
+
+
+def _still_ours(entry: TrashedFile) -> Optional[str]:
+    """None when `entry.location` is still the file Dupster trashed, else why not."""
+    if not is_trash_location(entry.location):
+        return "This file is not in the Trash."
+    try:
+        st = os.lstat(entry.location)
+    except FileNotFoundError:
+        return "This file is no longer in the Trash."
+    except OSError as exc:
+        return str(exc) or "The Trash could not be read."
+    if not stat.S_ISREG(st.st_mode):
+        return "This is not a regular file any more."
+    if st.st_size != entry.size:
+        return "This file changed after it was moved to the Trash."
+    # Moving into the Trash is a rename, which keeps the modification time (and,
+    # on the same volume, the inode). Inode numbers get reused, so they only add
+    # to the check; the timestamp must always match.
+    other_inode = entry.inode and st.st_dev == entry.device and st.st_ino != entry.inode
+    if st.st_mtime_ns != entry.mtime_ns or other_inode:
+        return "This file could not be matched to the one Dupster moved."
+    return None
+
+
+def purge_trashed(
+    entries: Sequence[TrashedFile],
+    *,
+    delete: Callable[[str], None] = os.remove,
+    on_progress: Optional[ProgressFn] = None,
+) -> PurgeReport:
+    """Permanently delete exactly the files Dupster moved to the Trash.
+
+    Nothing else in the Trash is touched. A file that is gone, moved or changed
+    since it was trashed is reported and left alone.
+    """
+    report = PurgeReport()
+    total = len(entries)
+    for done, entry in enumerate(entries, start=1):
+        problem = _still_ours(entry)
+        if problem is None:
+            try:
+                delete(entry.location)
+            except Exception as exc:  # noqa: BLE001
+                problem = str(exc) or exc.__class__.__name__
+        if problem is None:
+            for extra in trash_companions(entry.location):
+                try:
+                    if os.path.isfile(extra):
+                        delete(extra)
+                except OSError:
+                    pass  # the data is gone; a stale entry is harmless
+            report.removed.append(entry.original)
+            report.bytes_freed += entry.size
+        else:
+            report.failed.append((entry.original, problem))
+        if on_progress is not None:
+            on_progress(done, total)
     return report

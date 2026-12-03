@@ -71,7 +71,7 @@ dupster-gui = "dupster.ui.cli:gui_main"
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
-"dupster.ui.gui" = ["qml/*.qml", "qml/Dupster/*", "assets/*.svg", "assets/icons/*", "assets/fonts/*"]
+"dupster.ui.gui" = ["qml/*.qml", "qml/Dupster/*", "assets/*.svg", "assets/icons/*", "assets/fonts/*", "i18n/*.qm", "i18n/*.ts"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -48,7 +48,7 @@ Popup {
                 }
                 Text {
                     Layout.topMargin: 18
-                    text: qsTr("Move %1 files to the %2?").arg(backend.formatCount(backend.markedCount)).arg(backend.trashName)
+                    text: qsTr("Move %Ln file(s) to the %1?", "", backend.markedCount).arg(backend.trashName)
                     font.family: Theme.font; font.pixelSize: Theme.textXl; font.weight: Font.Bold
                     color: Theme.text
                 }

@@ -40,3 +40,10 @@ def test_icon_provider_tints_icons(qapp):
     assert "#dc2626" in colors
     missing = render_icon("does-not-exist", "000000", QSize(16, 16))
     assert missing.width() == 16
+
+
+def test_self_test_opens_the_window_and_exits_cleanly(qapp, capsys):
+    from dupster.ui.gui.app import run_app
+
+    assert run_app(self_test=True) == 0
+    assert "self-test passed" in capsys.readouterr().out

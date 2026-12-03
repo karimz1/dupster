@@ -151,13 +151,16 @@ gui_cli = typer.Typer(add_completion=False)
 @gui_cli.command(help=f"{BRAND_NAME} desktop app: a guided window to find and clean up duplicates.")
 def gui(
     folder: Optional[str] = typer.Argument(None, help="Folder to open", metavar="FOLDER"),
+    self_test: bool = typer.Option(
+        False, "--self-test", help="Open the window, check it works, then quit (for packaging)."
+    ),
 ):
     # Imported by name so the standalone TUI build does not try to bundle Qt.
     gui_module = importlib.import_module("dupster.ui.gui")
     if not gui_module.gui_available():
         typer.echo(gui_module.INSTALL_HINT, err=True)
         raise typer.Exit(1)
-    raise typer.Exit(gui_module.run(folder=folder))
+    raise typer.Exit(gui_module.run(folder=folder, self_test=self_test))
 
 
 def run(argv: Optional[list] = None, prog_name: Optional[str] = None):

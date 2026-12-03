@@ -7,6 +7,7 @@ import QtQuick.Shapes
 Item {
     id: page
     readonly property bool hasFolder: backend.folder !== ""
+    readonly property bool narrow: width < 960
 
     FolderDialog {
         id: folderDialog
@@ -14,20 +15,33 @@ Item {
         onAccepted: backend.chooseFolder(selectedFolder.toString())
     }
 
+    // Scrolls when the window is too short; the layout reflows when it is narrow.
+    Flickable {
+        id: scroller
+        objectName: "startScroller"
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(height, column.implicitHeight + 56)
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
     ColumnLayout {
         id: column
-        width: Math.min(1120, page.width - 96)
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: Math.max(28, (page.height - implicitHeight) / 2 - 10)
+        width: Math.min(1120, page.width - (page.narrow ? 32 : 96))
+        x: (page.width - width) / 2
+        y: Math.max(page.narrow ? 16 : 28, (scroller.height - implicitHeight) / 2 - 10)
         spacing: 0
 
         Text {
+            objectName: "startTitle"
             text: qsTr("Find duplicate files, free up space")
-            font.family: Theme.font; font.pixelSize: Theme.text3xl; font.weight: Font.Bold
+            font.family: Theme.font; font.pixelSize: page.narrow ? Theme.text2xl : Theme.text3xl; font.weight: Font.Bold
             font.letterSpacing: -0.6
             color: Theme.text
-            Layout.alignment: Qt.AlignHCenter
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
         }
         Text {
             text: qsTr("Pick a folder. Dupster finds identical copies, shows you every one, and only moves the copies you choose to the %1.").arg(backend.trashName)
@@ -36,6 +50,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
             Layout.maximumWidth: 640
             Layout.topMargin: 10
         }
@@ -45,7 +60,7 @@ Item {
             id: drop
             Layout.fillWidth: true
             Layout.topMargin: 26
-            Layout.preferredHeight: 200
+            Layout.preferredHeight: page.narrow ? 180 : 200
             elevated: true
             shadowStrength: 0.6
             color: dropArea.containsDrag ? Theme.accentSoft : Theme.surface
@@ -124,10 +139,11 @@ Item {
             // Folder chosen
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: 44
-                spacing: 22
+                anchors.margins: page.narrow ? 26 : 44
+                spacing: page.narrow ? 14 : 22
                 visible: page.hasFolder
                 Rectangle {
+                    visible: !page.narrow || page.width > 640
                     width: 84; height: 84; radius: 24
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
@@ -171,15 +187,17 @@ Item {
         }
 
         // ---------------------------------------------------- places + options
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.topMargin: 20
-            spacing: 20
+            columns: page.narrow ? 1 : 2
+            columnSpacing: 20
+            rowSpacing: 16
 
             Card {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                Layout.preferredHeight: 300
+                Layout.preferredHeight: 320
                 shadowStrength: 0.5
                 ColumnLayout {
                     anchors.fill: parent
@@ -204,11 +222,25 @@ Item {
                             }
                         }
                     }
-                    Text {
-                        text: qsTr("Recent")
-                        font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                        color: Theme.text
+                    RowLayout {
+                        Layout.fillWidth: true
                         Layout.topMargin: 6
+                        Text {
+                            text: qsTr("Recent")
+                            font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                            color: Theme.text
+                            Layout.fillWidth: true
+                        }
+                        AppButton {
+                            objectName: "clearRecentButton"
+                            visible: backend.recentFolders.length > 0
+                            variant: "ghost"
+                            implicitHeight: 28
+                            leftPadding: 8; rightPadding: 8
+                            font.pixelSize: Theme.textSm
+                            text: qsTr("Clear")
+                            onClicked: backend.clearRecent()
+                        }
                     }
                     Text {
                         visible: backend.recentFolders.length === 0
@@ -216,53 +248,87 @@ Item {
                         font.family: Theme.font; font.pixelSize: Theme.textMd
                         color: Theme.textSubtle
                     }
-                    Repeater {
-                        model: backend.recentFolders.slice(0, 3)
+                    ListView {
+                        id: recentList
+                        objectName: "recentList"
+                        visible: count > 0
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 72
+                        clip: true
+                        spacing: 2
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: backend.recentFolders
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         delegate: Rectangle {
+                            id: recentRow
                             required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: 36
+                            objectName: "recentRow"
+                            property string path: modelData.path
+                            readonly property bool hovered: rowHover.hovered
+                            width: recentList.width - 10
+                            height: 38
                             radius: 10
-                            color: recentMa.containsMouse ? Theme.surfaceHover : "transparent"
+                            opacity: modelData.exists ? 1 : 0.55
+                            color: hovered && modelData.exists ? Theme.surfaceHover : "transparent"
+                            HoverHandler { id: rowHover }
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
-                                anchors.rightMargin: 8
+                                anchors.rightMargin: 4
                                 spacing: 10
-                                Icon { name: "history"; size: 17; color: Theme.textSubtle }
+                                Icon { name: recentRow.modelData.exists ? "history" : "triangle-alert"; size: 17; color: Theme.textSubtle }
                                 Text {
-                                    text: modelData.name
+                                    text: recentRow.modelData.name
                                     font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.Medium
                                     color: Theme.text
+                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: recentList.width * 0.4
                                 }
                                 Text {
-                                    text: modelData.display
+                                    text: recentRow.modelData.exists ? recentRow.modelData.display : qsTr("Folder not found")
                                     font.family: Theme.font; font.pixelSize: Theme.textMd
                                     color: Theme.textSubtle
                                     elide: Text.ElideMiddle
                                     Layout.fillWidth: true
                                 }
-                                Icon { name: "chevron-right"; size: 16; color: Theme.textSubtle }
+                                Text {
+                                    visible: !recentRow.hovered && recentRow.modelData.exists
+                                    text: recentRow.modelData.when
+                                    font.family: Theme.font; font.pixelSize: Theme.textSm
+                                    color: Theme.textSubtle
+                                }
+                                IconButton {
+                                    objectName: "removeRecentButton"
+                                    property string path: recentRow.path
+                                    visible: recentRow.hovered || !recentRow.modelData.exists
+                                    iconName: "x"
+                                    iconSize: 14
+                                    implicitWidth: 28; implicitHeight: 28
+                                    tip: qsTr("Remove from the list")
+                                    onClicked: backend.removeRecent(recentRow.modelData.path)
+                                }
                             }
                             MouseArea {
                                 id: recentMa
                                 anchors.fill: parent
-                                hoverEnabled: true
+                                anchors.rightMargin: 36
+                                enabled: recentRow.modelData.exists
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: backend.chooseFolder(modelData.path)
+                                onClicked: backend.chooseFolder(recentRow.modelData.path)
                             }
                         }
                     }
-                    Item { Layout.fillHeight: true }
                 }
             }
 
             Card {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                Layout.preferredHeight: 300
+                Layout.preferredHeight: page.narrow ? implicitOptions.implicitHeight + 44 : 320
                 shadowStrength: 0.5
                 ColumnLayout {
+                    id: implicitOptions
                     anchors.fill: parent
                     anchors.margins: 22
                     spacing: 12
@@ -361,9 +427,10 @@ Item {
         Card {
             Layout.fillWidth: true
             Layout.topMargin: 20
-            Layout.preferredHeight: 80
+            Layout.preferredHeight: Math.max(80, footerRow.implicitHeight + 28)
             shadowStrength: 0.5
             RowLayout {
+                id: footerRow
                 anchors.fill: parent
                 anchors.leftMargin: 22
                 anchors.rightMargin: 16
@@ -385,7 +452,7 @@ Item {
                         text: qsTr("Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the %1.").arg(backend.trashName)
                         font.family: Theme.font; font.pixelSize: Theme.textMd
                         color: Theme.textMuted
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
                 }
@@ -399,5 +466,6 @@ Item {
                 }
             }
         }
+    }
     }
 }

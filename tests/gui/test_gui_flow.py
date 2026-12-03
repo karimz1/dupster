@@ -137,6 +137,49 @@ def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
     assert text == f"{controller.formatSize(bytes_marked)} are now in your {controller.trashName}."
     click(window, find(window, "openTrashButton"))
     assert desktop.trash_opened == 1
+
+    # ----- step two: free up the space now, behind a "can't be undone" check
+    assert controller.canFreeUpSpace
+    unrelated = desktop.trash_dir / "someone-elses.jpg"
+    unrelated.write_bytes(b"not from this scan")
+    click(window, find(window, "freeUpSpaceButton"))
+    pump(300)
+    free_dialog = find(window, "freeSpaceDialog", visible_only=False)
+    assert free_dialog.property("opened")
+    assert find(window, "freeSpaceTitle").property("text") == "Delete 5 files for good?"
+    click(window, find(window, "freeSpaceCancelButton"))
+    pump(250)
+    assert all(os.path.exists(t) for t in desktop.locations)  # cancel deletes nothing
+    click(window, find(window, "freeUpSpaceButton"))
+    pump(300)
+    click(window, find(window, "freeSpaceConfirmButton"))
+    qtbot.waitUntil(
+        lambda: not controller.purging and controller.lastReport.get("purged"), timeout=20_000
+    )
+    pump(300)
+    assert not any(os.path.exists(t) for t in desktop.locations)
+    assert unrelated.exists()  # nothing else in the Trash is touched
+    assert find(window, "doneTrashHint") is None
+    freed = find(window, "freedText").property("text")
+    assert freed == f"{controller.formatSize(bytes_marked)} freed. The copies are deleted for good."
+    assert warnings == []
+
+
+def test_free_up_space_falls_back_to_open_trash_when_locations_are_unknown(
+    qtbot, make_ui, demo, desktop
+):
+    root, _ = demo
+    desktop.report_location = False  # e.g. send2trash, which does not say where files went
+    controller, window, warnings = make_ui(root)
+    _scan(qtbot, window, controller)
+    controller.applyRule("newest")
+    controller.removeMarked(False)
+    qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
+    pump(300)
+    assert not controller.canFreeUpSpace
+    assert find(window, "freeUpSpaceButton") is None
+    assert find(window, "openTrashButton") is not None
+    assert find(window, "doneTrashHint") is not None
     assert warnings == []
 
 

@@ -62,6 +62,7 @@ class GuiGroup:
 
 
 def format_date(ts: float) -> str:
+    """Fallback date format; the controller swaps in a localised one."""
     if not ts:
         return "—"
     return datetime.fromtimestamp(ts).strftime("%b %d, %Y · %H:%M")
@@ -96,6 +97,7 @@ class GroupModel(QAbstractListModel):
     def __init__(self, marked: set, parent=None):
         super().__init__(parent)
         self._marked = marked
+        self.date_fn = format_date
         self._groups: list[GuiGroup] = []
         self._visible: list[GuiGroup] = []
         self._text = ""
@@ -155,7 +157,7 @@ class GroupModel(QAbstractListModel):
                 "fileUrl": file_url(f.path),
                 "previewKind": f.preview,
                 "size": float(f.size),
-                "modified": format_date(f.mtime),
+                "modified": self.date_fn(f.mtime),
                 "marked": f.path in self._marked,
                 "isImage": f.preview == "image",
                 "kind": g.kind.value,

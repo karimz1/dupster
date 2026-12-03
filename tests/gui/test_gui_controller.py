@@ -152,6 +152,20 @@ def test_qt_trash_moves_into_the_freedesktop_trash(qapp, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     victim = tmp_path / "victim.txt"
     victim.write_text("bye")
-    qt_trash(str(victim))
+    location = qt_trash(str(victim))
     assert not victim.exists()
-    assert (tmp_path / "data" / "Trash" / "files" / "victim.txt").exists()
+    trashed = tmp_path / "data" / "Trash" / "files" / "victim.txt"
+    info = tmp_path / "data" / "Trash" / "info" / "victim.txt.trashinfo"
+    assert location == str(trashed) and trashed.exists() and info.exists()
+
+    # "Free up space now" finds exactly that file again and deletes it for good.
+    from dupster.application.cleanup import TrashedFile, purge_trashed
+
+    other = tmp_path / "data" / "Trash" / "files" / "not-ours.txt"
+    other.write_text("someone else's")
+    st = trashed.stat()
+    entry = TrashedFile(str(victim), location, st.st_size, st.st_dev, st.st_ino, st.st_mtime_ns)
+    report = purge_trashed([entry])
+    assert report.removed == [str(victim)] and report.bytes_freed == 3
+    assert not trashed.exists() and not info.exists()
+    assert other.exists()

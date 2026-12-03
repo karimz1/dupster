@@ -6,7 +6,7 @@ Popup {
     id: dialog
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: 480
+    width: 500
     modal: true
     focus: true
     padding: 0
@@ -83,6 +83,21 @@ Popup {
             }
 
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 22; height: 1; color: Theme.border }
+
+            Text {
+                Layout.topMargin: 18
+                text: qsTr("Language")
+                font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                color: Theme.text
+            }
+            Segmented {
+                objectName: "languagePicker"
+                Layout.topMargin: 10
+                compact: true
+                value: backend.language
+                model: backend.languages
+                onActivated: (v) => backend.setLanguage(v)
+            }
 
             Text {
                 Layout.topMargin: 18

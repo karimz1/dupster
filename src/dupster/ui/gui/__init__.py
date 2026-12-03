@@ -19,8 +19,8 @@ def gui_available() -> bool:
     return True
 
 
-def run(folder: Optional[str] = None, argv: Optional[list] = None) -> int:
+def run(folder: Optional[str] = None, argv: Optional[list] = None, self_test: bool = False) -> int:
     """Start the desktop app and block until its window closes."""
     from dupster.ui.gui.app import run_app
 
-    return run_app(folder=folder, argv=argv)
+    return run_app(folder=folder, argv=argv, self_test=self_test)

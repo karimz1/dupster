@@ -34,9 +34,9 @@ Item {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: qsTr("Group %1 of %2  ·  %3 identical copies  ·  %4 each")
+                    text: qsTr("Group %1 of %2  ·  %Ln identical copies  ·  %3 each", "", view.info.count || 0)
                           .arg((view.info.row || 0) + 1).arg(backend.visibleGroupCount)
-                          .arg(view.info.count || 0).arg(backend.formatSize(view.info.size || 0))
+                          .arg(backend.formatSize(view.info.size || 0))
                     font.family: Theme.font; font.pixelSize: Theme.textMd
                     color: Theme.textMuted
                 }

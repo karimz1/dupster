@@ -87,7 +87,7 @@ Item {
                     spacing: 0
                     Repeater {
                         model: [
-                            { title: qsTr("Find files"), detail: qsTr("%1 files in this folder").arg(backend.formatCount(backend.filesFound)) },
+                            { title: qsTr("Find files"), detail: qsTr("%Ln file(s) in this folder", "", backend.filesFound) },
                             { title: qsTr("Compare contents"), detail: backend.totalFiles > 0 ? qsTr("%1 of %2 checked").arg(backend.formatCount(backend.comparedFiles)).arg(backend.formatCount(backend.totalFiles)) : qsTr("Waiting") },
                             { title: qsTr("Group duplicates"), detail: page.stageIndex === 2 ? qsTr("Working") : qsTr("Waiting") }
                         ]
