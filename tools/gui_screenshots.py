@@ -64,8 +64,14 @@ def main() -> None:
     from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QSettings
     from PySide6.QtQuick import QQuickWindow  # noqa: F401  (registers the window type)
 
+    import dupster
+    import dupster.ui.gui.controller as controller_mod
     from dupster.ui.gui.app import create_app, create_engine
     from dupster.ui.gui.controller import Controller
+
+    # README shots should show the stable 0.2.0 version, even if this branch
+    # is still on a release candidate.
+    dupster.__version__ = controller_mod.__version__ = "0.2.0"
 
     app = create_app([sys.argv[0]])
     settings = QSettings()
@@ -78,6 +84,14 @@ def main() -> None:
     controller = Controller(settings=settings)
     controller.open_url = lambda url: None
     controller.open_trash_fn = lambda: True
+    trash_dir = home / ".local" / "share" / "Trash" / "files"
+    trash_dir.mkdir(parents=True, exist_ok=True)
+    def fake_trash(path, n=[0]):
+        n[0] += 1
+        target = trash_dir / f"{n[0]}-{Path(path).name}"
+        shutil.move(path, target)
+        return str(target)
+    controller.trash_fn = fake_trash
     controller.updater.fetch = demo_release_feed()
     engine = create_engine(controller)
     window = engine.rootObjects()[0]
@@ -133,6 +147,10 @@ def main() -> None:
     controller.startScan()
     wait_for(lambda: controller.page == "results")
     controller._clock.stop()
+    # The demo folder is small, so the real duration is "0.0 s"; use a
+    # realistic one so the subtitle does not look unfinished.
+    controller._scan_seconds = 12.4
+    controller.resultsChanged.emit()
 
     def group_where(pred):
         return next((g for g in controller.groups.visible if pred(g)), controller.groups.visible[0])
@@ -206,6 +224,7 @@ def main() -> None:
     controller.updater.dismiss()
     pump(400)
 
+    controller.setRemoveEmptyFolders(True)
     controller.removeMarked()
     wait_for(lambda: controller.page == "done")
     shot("17-done-free-up-space", 1200)

@@ -23,12 +23,13 @@ Dupster scans a folder, finds files that are exactly the same (checked by conten
 
 ## Features
 
-- **Safe by design**: one copy of every file is always kept. Copies go to the Trash or Recycle Bin, and **Free up space** deletes for good only the copies Dupster just moved there, after asking you.
+- **Safe by design**: one copy of every file is always kept. Copies go to the Trash or Recycle Bin. **Undo** puts them back (and any empty folders you also removed). **What was removed** lists every file, with its kept copy and SHA-256, and can be saved as a web page, plain text or JSON. **Free up space** then deletes for good only the copies Dupster just moved there, after asking you — Undo is no longer offered after that.
 - **Exact duplicates only**: files are compared by content (size, then partial hashes, then full SHA-256), so different files with the same name are never mixed up.
 - **See before you delete**: list, thumbnail grid, or side-by-side compare with previews of photos (JPEG, PNG, HEIC/HEIF, AVIF, WebP, TIFF, PSD, GIF, BMP, ICO, SVG, camera RAW) and a text view for documents and code.
-- **Auto-select** keeps the oldest, newest or shortest-path copy, or tick files yourself. Search, and filter by photos, videos, music and documents.
+- **Auto-select** keeps the oldest, newest or shortest-path copy, or tick files yourself. Search, and filter by photos, videos, music and documents. Review shows the filters of the scan; change them to scan again.
 - **English, Deutsch, 简体中文**: follows your system language, switch any time under About. Light and dark mode.
 - **Recent folders**: reopen a folder you scanned before; remove one or clear the list (with undo).
+- **Also remove folders left empty** (off by default, remembered): after a cleanup, folders that hold nothing else go to the Trash too, never the scanned folder itself.
 - **Windows Explorer integration**: right-click a folder and choose **Find duplicates with Dupster**.
 - **Update check**: tells you when a new release is out; the portable Windows exe and the Linux AppImage can update themselves (checked against the release's SHA256SUMS).
 - **Fast**: staged reads skip most of the data, SSD/NVMe drives are read in parallel.
@@ -65,7 +66,7 @@ With Python 3.15+ you can also install it with pip: `pip install "dupster-cli[gu
 1. **Choose a folder**: drop it on the window, pick one of your usual places or a recent folder, or right-click a folder in Explorer. Optionally only photos, videos, music or documents, and skip small files.
 2. **Scan**: live progress; cancel any time.
 3. **Review**: every group of identical files, with previews. Auto-select picks what to keep, or you choose.
-4. **Clean up**: the copies go to the Trash or Recycle Bin. Then **Free up space now** empties just those copies and shows how much space you got back. Changed your mind? Restore them from the Trash instead.
+4. **Clean up**: the copies go to the Trash or Recycle Bin. **Undo** puts them back, or **What was removed** shows a report you can export. Then **Free up space now** empties just those copies and shows how much space you got back.
 
 Under the hood Dupster groups files by size, collapses hardlinks, compares the first, middle and last 4 KB, and only then computes a full SHA-256 for files that still match, so most files are never read in full.
 
@@ -79,8 +80,8 @@ Under the hood Dupster groups files by size, collapses hardlinks, compares the f
 | **Grid**: duplicate photos at a glance | **Compare**: side by side with the SHA-256 fingerprint |
 | <img src="docs/images/compare-psd.webp" alt="Compare view previewing a Photoshop PSD file"/> | <img src="docs/images/compare-text.webp" alt="Compare view showing the text of two identical documents"/> |
 | **Previews**: PSD, TIFF, HEIC, RAW and more | **Text compare** for documents and code |
-| <img src="docs/images/done-trash.webp" alt="Done screen: copies moved to the Trash, with a Free up space now button"/> | <img src="docs/images/free-up-space-confirm.webp" alt="Confirmation before deleting the trashed copies for good"/> |
-| **Done**: copies are in the Trash | **Free up space**: confirm once |
+| <img src="docs/images/done-trash.webp" alt="Done screen: copies moved to the Trash, with Undo, What was removed, and Free up space now"/> | <img src="docs/images/free-up-space-confirm.webp" alt="Confirmation before deleting the trashed copies for good"/> |
+| **Done**: copies are in the Trash — Undo or export a report | **Free up space**: confirm once |
 | <img src="docs/images/space-freed.webp" alt="Done screen: 404 MB freed, one copy of every file still in place"/> | <img src="docs/images/results-list-dark.webp" alt="Duplicate list in dark mode"/> |
 | **Space freed** | **Dark mode** |
 | <img src="docs/images/results-list-german.webp" alt="Dupster in German: Duplikate in der Listenansicht"/> | <img src="docs/images/results-list-chinese.webp" alt="Dupster in Simplified Chinese: duplicate list"/> |
@@ -92,7 +93,7 @@ Under the hood Dupster groups files by size, collapses hardlinks, compares the f
 Yes. It is free and open source under the Apache 2.0 license, with no ads, accounts or limits. If it saved you some space, you can [buy me a coffee via PayPal](https://www.paypal.com/paypalme/KarimZouine972).
 
 **Is it safe? Does it delete files permanently?**
-The desktop app never deletes right away: removed copies go to the Trash or Recycle Bin, and one copy of every file is always kept. Only if you choose **Free up space now** (and confirm) are those copies deleted for good. System folders are never touched. (The terminal TUI deletes permanently after its own confirmation step.)
+The desktop app never deletes right away: removed copies go to the Trash or Recycle Bin, and one copy of every file is always kept. **Undo** on the done screen puts them back (it skips and reports a file whose name is taken or that is no longer in the Trash). Only if you choose **Free up space now** (and confirm) are those copies deleted for good; Undo is then no longer offered. You can optionally also send folders left empty to the Trash. System folders are never touched. The desktop app has no dry-run option; the terminal and scripts still do. The terminal TUI deletes permanently after its own confirmation step.
 
 **Which operating systems are supported?**
 Windows 10 and 11 (x64 and ARM64), macOS 14 or newer (Apple Silicon and Intel), and Linux (x64 and ARM64) as an AppImage. The terminal version also runs on servers.
