@@ -119,7 +119,14 @@ def is_os_protected(path: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
+# Per-user temporary folders, reached through the /var symlink as well, for
+# example a folder dropped from $TMPDIR. They belong to the user.
+_MACOS_USER_UNDER_PROTECTED: tuple[str, ...] = ("/var/folders/",)
+
+
 def _is_macos_protected(path: str) -> bool:
+    if path.startswith(_MACOS_USER_UNDER_PROTECTED):
+        return False
     return any(path.startswith(prefix) for prefix in _MACOS_PROTECTED)
 
 

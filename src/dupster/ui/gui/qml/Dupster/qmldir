@@ -1,0 +1,30 @@
+module Dupster
+singleton Theme 1.0 Theme.qml
+Icon 1.0 Icon.qml
+Card 1.0 Card.qml
+AppButton 1.0 AppButton.qml
+IconButton 1.0 IconButton.qml
+Segmented 1.0 Segmented.qml
+Chip 1.0 Chip.qml
+CheckDot 1.0 CheckDot.qml
+Thumb 1.0 Thumb.qml
+StatCard 1.0 StatCard.qml
+Badge 1.0 Badge.qml
+Toast 1.0 Toast.qml
+SearchBox 1.0 SearchBox.qml
+AppMenu 1.0 AppMenu.qml
+StartPage 1.0 StartPage.qml
+ScanPage 1.0 ScanPage.qml
+ResultsPage 1.0 ResultsPage.qml
+ListResults 1.0 ListResults.qml
+GridResults 1.0 GridResults.qml
+CompareView 1.0 CompareView.qml
+PreviewPane 1.0 PreviewPane.qml
+ConfirmDialog 1.0 ConfirmDialog.qml
+DonePage 1.0 DonePage.qml
+ProgressRing 1.0 ProgressRing.qml
+TrashHint 1.0 TrashHint.qml
+AboutDialog 1.0 AboutDialog.qml
+UpdateBanner 1.0 UpdateBanner.qml
+TextPreview 1.0 TextPreview.qml
+FreeSpaceDialog 1.0 FreeSpaceDialog.qml

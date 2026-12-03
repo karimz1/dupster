@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-rc.2] - 2026-12-03
+
+Release candidate for testing the desktop app downloads.
+
+Since rc.1: the release only carries the apps and SHA256SUMS.txt (rc.1 also
+got the clean-machine test screenshots attached), and the README presents the
+desktop app first.
+
+### Added
+- Desktop app preview: `dupster gui [FOLDER]` (install with `pip install "dupster-cli[gui]"`). A guided, beginner friendly window built with PySide6 and Qt Quick that looks the same on every OS, with light and dark mode:
+  - Start screen with a drop zone, popular places, recent folders, file type and minimum size options.
+  - Live scan progress with cancel.
+  - Results as a list, a thumbnail grid, or side by side, with summary cards, search, type filters, sorting and a preview pane.
+  - Auto-select rules: keep the oldest, the newest, or the shortest path.
+  - Move to Trash (Recycle Bin on Windows) with a confirmation and a dry run, plus a plain reminder to empty the Trash to free the space, with an "Open Trash" button.
+  - Previews for JPEG, PNG, HEIC/HEIF, AVIF, WebP, TIFF, PSD, GIF, BMP, ICO, SVG and camera RAW, generated off the UI thread and cached; text and code files show their content side by side; files without a preview show no preview box.
+  - The SHA-256 "digital fingerprint" of each group, with a copy button.
+  - An About dialog with the version, a GitHub link, a Support (donate) button and a "A tool by Karim Zouine" footer.
+  - Update check against GitHub Releases (stable releases only, off the UI thread, silent on errors, can be turned off). Standalone builds update themselves after verifying SHA256SUMS.txt; other installs open the release page.
+- Free up space in two steps: after moving copies to the Trash, "Free up space now" permanently deletes only those copies (found again via their Trash location and checked by size and modification time), behind a "can't be undone" confirmation, and shows the space freed. Falls back to "Open Trash" when the copies cannot be found.
+- The desktop app speaks English, German and Simplified Chinese: it follows the system language, can be switched under About and remembers the choice. Plurals, sizes, numbers and dates follow the language. Chinese text uses a bundled font (a subset of Noto Sans CJK SC).
+- Start screen: recent folders are stored in SQLite (newest first, no duplicates, missing folders marked, a broken database is set aside and started fresh), the list scrolls, single entries can be removed, and "Clear" can be undone. The layout adapts to narrow windows.
+- Self-contained desktop app downloads: a portable exe and an NSIS installer for Windows (amd64 and arm64; per-user or all-users, Start Menu and optional desktop shortcut, Add/Remove Programs entry, Explorer "Find duplicates with Dupster" folder menu, English/German/Chinese), a .dmg for macOS and an AppImage for Linux, with Python, Qt, Pillow, pillow-heif and fonts bundled. `--version` and `--self-test` for packaging checks.
+- CI builds every app for every pull request, tests the downloads on clean runners (including a silent install and uninstall on Windows), uploads them as artifacts for 3 days and lists them in the run summary. A new push cancels the previous run; release tags always finish.
+- A shared cleanup service: one place that removes files, validates every plan first, and never removes the last copy of a file, a protected system file, a file that changed since the scan, or a path that is the same file as its keeper.
+- `include` filter for the scanner, used for file type scans.
+
+### Changed
+- The TUI deletes through the shared cleanup service. It still deletes permanently, but now refuses unsafe plans.
+
+## [0.2.0-rc.1] - 2026-12-03
+
+First release candidate of the desktop app; superseded by 0.2.0-rc.2.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

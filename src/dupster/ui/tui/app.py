@@ -34,6 +34,14 @@ from textual.widgets import (
 )
 
 from dupster import __version__
+from dupster.application.cleanup import (
+    CleanupReport,
+    PlanItem,
+    RemovalMode,
+    UnsafePlanError,
+    execute_plan,
+    plan_from_dicts,
+)
 from dupster.application.planner import (
     bulk_delete_plan,
     groups_from_hash_map,
@@ -1849,18 +1857,27 @@ class DupsterApp(App):
         if not event.confirmed:
             self.notify("Deletion cancelled.")
             return
-        deleted = 0
-        errors: list[str] = []
-        for f in event.files:
-            try:
-                os.remove(f)
-                deleted += 1
-            except Exception as e:
-                errors.append(f"{f}: {e}")
-        if errors:
-            self.notify("Some files could not be deleted.", severity="error")
-        self.notify(f"Deleted {deleted} duplicate file(s) from the selected group.")
+        item = PlanItem(group=g.index, keep=(event.keep_file,), remove=tuple(event.files))
+        report = self._remove([item])
+        if report is None:
+            return
+        self.notify(f"Deleted {report.removed_count} duplicate file(s) from the selected group.")
         self.action_scan()
+
+    def _remove(self, items: list[PlanItem]) -> CleanupReport | None:
+        """Delete through the shared cleanup service, which refuses unsafe plans.
+
+        The TUI keeps its permanent-delete behaviour; the desktop app uses the
+        same service with move-to-trash.
+        """
+        try:
+            report = execute_plan(items, mode=RemovalMode.DELETE)
+        except UnsafePlanError as exc:
+            self.notify(f"Nothing deleted: {exc}", severity="error")
+            return None
+        if report.failed:
+            self.notify("Some files could not be deleted.", severity="error")
+        return report
 
     def _build_bulk_plan(self) -> list[dict]:
         return bulk_delete_plan(self.groups)
@@ -1934,18 +1951,12 @@ class DupsterApp(App):
         if not event.confirmed:
             self.notify("Deletion cancelled.")
             return
-        deleted = 0
-        errors: list[str] = []
-        for entry in event.plan:
-            for f in entry["delete"]:
-                try:
-                    os.remove(f)
-                    deleted += 1
-                except Exception as e:
-                    errors.append(f"{f}: {e}")
-        if errors:
-            self.notify("Some files could not be deleted.", severity="error")
-        self.notify(f"Deleted {deleted} duplicate file(s) across {len(event.plan)} group(s).")
+        report = self._remove(plan_from_dicts(event.plan))
+        if report is None:
+            return
+        self.notify(
+            f"Deleted {report.removed_count} duplicate file(s) across {len(event.plan)} group(s)."
+        )
         self.action_scan()
 
     def _restore_split_layout(self) -> None:

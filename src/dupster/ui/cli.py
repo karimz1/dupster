@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 import os
 import sys
 import threading
@@ -14,7 +15,10 @@ from dupster.application.report import export_duplicates
 from dupster.application.scanner import find_duplicates_detailed_async
 from dupster.ui.tui.app import BRAND_NAME, GITHUB_URL, DupsterApp
 
-CLI_HELP = f"{BRAND_NAME} - Interactive TUI to find and manage duplicate files."
+CLI_HELP = (
+    f"{BRAND_NAME} - Interactive TUI to find and manage duplicate files.\n\n"
+    "Prefer a desktop window? Run: dupster gui [FOLDER]"
+)
 CLI_EPILOG = f"Star me on GitHub: {GITHUB_URL}"
 
 # How long to let scan threads wind down after quitting before giving up on them.
@@ -139,3 +143,38 @@ def main(
     _settle_workers(exit_code)
     if exit_code:
         raise typer.Exit(code=exit_code)
+
+
+gui_cli = typer.Typer(add_completion=False)
+
+
+@gui_cli.command(help=f"{BRAND_NAME} desktop app: a guided window to find and clean up duplicates.")
+def gui(
+    folder: Optional[str] = typer.Argument(None, help="Folder to open", metavar="FOLDER"),
+    self_test: bool = typer.Option(
+        False, "--self-test", help="Open the window, check it works, then quit (for packaging)."
+    ),
+):
+    # Imported by name so the standalone TUI build does not try to bundle Qt.
+    gui_module = importlib.import_module("dupster.ui.gui")
+    if not gui_module.gui_available():
+        typer.echo(gui_module.INSTALL_HINT, err=True)
+        raise typer.Exit(1)
+    raise typer.Exit(gui_module.run(folder=folder, self_test=self_test))
+
+
+def run(argv: Optional[list] = None, prog_name: Optional[str] = None):
+    """Console entry point: ``dupster gui`` opens the desktop app, anything else the TUI.
+
+    A folder that is literally called "gui" can still be scanned as ``dupster ./gui``.
+    """
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "gui":
+        name = f"{prog_name or 'dupster'} gui"
+        return gui_cli(args[1:], prog_name=name)
+    return cli(args, prog_name=prog_name)
+
+
+def gui_main():
+    """Entry point of the ``dupster-gui`` launcher."""
+    return gui_cli(sys.argv[1:], prog_name="dupster-gui")

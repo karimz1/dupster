@@ -69,6 +69,7 @@ class ScanStats:
     skipped_by_size: int = 0
     skipped_by_probe: int = 0
     skipped_os_protected: int = 0
+    skipped_by_filter: int = 0
     hardlinks_collapsed: int = 0
     fully_hashed: int = 0
     cache_hits: int = 0
@@ -288,8 +289,12 @@ async def find_duplicates_detailed_async(
     follow_symlinks: bool = False,
     cancel: Optional[threading.Event] = None,
     walk_cb: WalkCb = None,
+    include: Optional[Callable[[str], bool]] = None,
 ) -> tuple:
     """Find duplicates and report how the work was actually done.
+
+    `include(path)`, when given, limits the scan to the paths it accepts (the
+    desktop app uses it for "only photos"). Rejected files are never opened.
 
     `walk_cb(files_found, directory)` reports live progress during the directory
     walk, before the total is known. Setting `cancel` (or cancelling the awaiting
@@ -299,7 +304,15 @@ async def find_duplicates_detailed_async(
     cancel = cancel if cancel is not None else threading.Event()
     try:
         return await _find_duplicates(
-            folder, progress_cb, workers, min_size, verify, follow_symlinks, cancel, walk_cb
+            folder,
+            progress_cb,
+            workers,
+            min_size,
+            verify,
+            follow_symlinks,
+            cancel,
+            walk_cb,
+            include,
         )
     except asyncio.CancelledError:
         # The awaiting task was cancelled: tell the worker threads to stop too.
@@ -316,6 +329,7 @@ async def _find_duplicates(
     follow_symlinks: bool,
     cancel: threading.Event,
     walk_cb: WalkCb,
+    include: Optional[Callable[[str], bool]] = None,
 ) -> tuple:
     started = time.perf_counter()
     stats = ScanStats()
@@ -358,6 +372,10 @@ async def _find_duplicates(
         if e.size == 0 and not e.is_zip:
             progress.resolve()
             stats.skipped_by_size += 1
+            continue
+        if include is not None and not include(e.path):
+            progress.resolve()
+            stats.skipped_by_filter += 1
             continue
         if e.size < min_size and not e.is_zip:
             progress.resolve()

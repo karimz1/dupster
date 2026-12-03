@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dupster-cli"
-version = "0.1.0"
+version = "0.2.0rc2"
 description = "Modern CLI to find and clean up duplicate files with an interactive TUI"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -14,10 +14,11 @@ authors = [
 maintainers = [
     {name = "Karim Zouine"}
 ]
-keywords = ["duplicate", "files", "tui", "cli", "deduplication", "cleanup", "finder"]
+keywords = ["duplicate", "files", "tui", "cli", "gui", "desktop", "deduplication", "cleanup", "finder"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
+    "Environment :: X11 Applications :: Qt",
     "Intended Audience :: Developers",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: System Administrators",
@@ -38,6 +39,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The desktop app (`dupster gui`). PySide6 6.12 is the first release with Python 3.15 wheels.
+# Pillow and pillow-heif add previews for PSD, TIFF, WebP, AVIF, HEIC/HEIF and more.
+gui = [
+    "PySide6-Essentials>=6.12.1,<6.13",
+    "Pillow>=11.3",
+    "pillow-heif>=1.0",
+]
+# UI tests that drive the real QML screens (install together with gui and dev).
+gui-test = [
+    "pytest-qt>=4.4,<5",
+]
 dev = [
     "pytest>=7.0,<8.0",
     "pytest-asyncio>=0.21.0,<1.0.0",
@@ -52,10 +64,14 @@ Issues = "https://github.com/karimz1/dupster/issues"
 Changelog = "https://github.com/karimz1/dupster/blob/main/CHANGELOG.md"
 
 [project.scripts]
-dupster = "dupster.ui.cli:cli"
+dupster = "dupster.ui.cli:run"
+dupster-gui = "dupster.ui.cli:gui_main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+"dupster.ui.gui" = ["qml/*.qml", "qml/Dupster/*", "assets/*.svg", "assets/icons/*", "assets/fonts/*", "i18n/*.qm", "i18n/*.ts"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
