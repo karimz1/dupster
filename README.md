@@ -151,7 +151,7 @@ Not a terminal person? The desktop app is a guided window on the same engine as 
 | macOS | `dupster-gui-darwin-arm64.dmg` (Apple Silicon) / `-amd64.dmg` (Intel) | Open it and drag Dupster to Applications. |
 | Linux | `dupster-gui-linux-amd64.AppImage` / `-arm64.AppImage` | `chmod +x` the file and run it. |
 
-What your system needs: Windows 10 or 11; macOS 14 Sonoma or newer; Linux with glibc 2.35+ (x86-64, e.g. Ubuntu 22.04+, Debian 12+, Fedora 36+) or glibc 2.39+ (ARM64, e.g. Ubuntu 24.04+), an X11 or Wayland desktop with OpenGL/EGL drivers (always there on a desktop install), and FUSE to start AppImages directly (otherwise run it with `--appimage-extract-and-run`). The builds are not code signed yet, so Windows SmartScreen and macOS Gatekeeper ask once (macOS: right-click the app, then **Open**).
+What your system needs: Windows 10 or 11; macOS 14 Sonoma or newer; Linux with glibc 2.35+ (x86-64, e.g. Ubuntu 22.04+, Debian 12+, Fedora 36+) or glibc 2.39+ (ARM64, e.g. Ubuntu 24.04+), an X11 or Wayland desktop with OpenGL/EGL drivers (always there on a desktop install), and FUSE to start AppImages directly (otherwise run it with `--appimage-extract-and-run`). Without working OpenGL (some VMs and remote sessions), start it with `QT_QUICK_BACKEND=software`. The builds are not code signed yet, so Windows SmartScreen and macOS Gatekeeper ask once (macOS: right-click the app, then **Open**).
 
 **Or with pip:**
 

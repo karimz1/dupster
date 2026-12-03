@@ -220,13 +220,13 @@ jobs:
           path: app
 
       # The only things the AppImage uses from the system, as documented in
-      # the README: glibc, the OpenGL/EGL driver libraries and libxcb. Every
+      # the README: glibc, the OpenGL/EGL driver (Mesa here) and libxcb. Every
       # desktop install has them; a bare CI image does not have libEGL.
       - name: Provide the documented system libraries (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxcb1 xvfb
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libgl1-mesa-dri libxcb1 xvfb
 
       - name: Start the app (Linux and macOS)
         if: runner.os != 'Windows'
