@@ -187,7 +187,7 @@ jobs:
 
   gui-smoke:
     name: Clean machine test ${{ matrix.target }}
-    needs: gui
+    needs: [build, gui]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -205,7 +205,7 @@ jobs:
             runner: windows-latest
           - target: windows-arm64
             runner: windows-11-arm
-    # No Python, no pip, no Qt: only the downloaded app.
+    # No Python, no pip, no Qt: only the downloaded apps.
     steps:
       - name: Checkout the smoke test scripts
         uses: actions/checkout@v7
@@ -219,6 +219,13 @@ jobs:
           name: dupster-gui-${{ matrix.target }}
           path: app
 
+      - name: Download the terminal app
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dupster-${{ matrix.target }}*
+          path: cli
+          merge-multiple: true
+
       # The only things the AppImage uses from the system, as documented in
       # the README: glibc, the OpenGL/EGL driver (Mesa here) and libxcb. Every
       # desktop install has them; a bare CI image does not have libEGL.
@@ -228,35 +235,52 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libegl1 libgl1 libgl1-mesa-dri libxcb1 xvfb
 
-      - name: Start the app (Linux and macOS)
+      - name: Start, scan and screenshot (Linux and macOS)
         if: runner.os != 'Windows'
         shell: bash
-        run: bash packaging/smoke-gui.sh app/dupster-gui-*
+        env:
+          SHOTS: ${{ github.workspace }}/smoke-screenshots
+          SHOT_TAG: ${{ matrix.target }}
+        run: bash packaging/smoke-gui.sh app/dupster-gui-* cli/dupster-${{ matrix.target }}
 
-      - name: Start the portable app (Windows)
+      # The oldest supported system, with nothing on it but the documented
+      # libraries: no Python, no Qt, no X server.
+      - name: Start and scan in a minimal container (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          image=$([ "${{ matrix.target }}" = linux-amd64 ] && echo ubuntu:22.04 || echo ubuntu:24.04)
+          docker run --rm -v "$PWD:/w" -w /w -e SHOTS=/w/smoke-screenshots \
+            -e SHOT_TAG=${{ matrix.target }}-container "$image" bash -c '
+              set -e
+              apt-get update -qq && apt-get install -y -qq --no-install-recommends libegl1 libgl1 >/dev/null
+              ! command -v python3 && echo "no Python in the container"
+              bash packaging/smoke-gui.sh app/dupster-gui-* cli/dupster-${{ matrix.target }}'
+
+      - name: Portable app and terminal app (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem app/dupster-gui-*.exe).FullName
-          foreach ($a in @('--version', '--self-test')) {
-            $env:QT_QPA_PLATFORM = 'offscreen'
-            $p = Start-Process $exe -ArgumentList $a -Wait -PassThru -NoNewWindow `
-              -RedirectStandardOutput out.txt -RedirectStandardError err.txt
-            $text = (Get-Content out.txt -Raw) + (Get-Content err.txt -Raw)
-            Write-Host "+ $(Split-Path $exe -Leaf) $a`n$text"
-            if ($p.ExitCode -ne 0) { throw "$a exited with $($p.ExitCode)" }
-          }
-          if ($text -notmatch 'self-test passed') { throw 'self-test did not pass' }
+          pwsh packaging/windows/smoke-portable.ps1 (Get-ChildItem app/dupster-gui-*.exe).FullName `
+            (Get-ChildItem cli/dupster-windows-*.exe).FullName -Shots smoke-screenshots
 
-      - name: Install, check and uninstall (Windows, just for me)
+      - name: Install, check, scan and uninstall (Windows, just for me)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName
+        run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -Shots smoke-screenshots
 
-      - name: Install, check and uninstall (Windows, for everyone)
+      - name: Install, check, scan and uninstall (Windows, for everyone)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -AllUsers
+        run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -AllUsers -Shots smoke-screenshots
+
+      - name: Upload screenshots and scan reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: clean-machine-${{ matrix.target }}
+          path: smoke-screenshots/
+          if-no-files-found: warn
+          retention-days: 3
 
   installer-screenshots:
     name: Installer screenshots

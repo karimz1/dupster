@@ -50,8 +50,15 @@ UNUSED_LIBS = re.compile(
 )
 
 
+# Linux: take the C++ runtime from the system. A bundled older libstdc++
+# stops newer Mesa OpenGL drivers from loading ("Could not initialize GLX").
+SYSTEM_LIBS = re.compile(r"^lib(stdc\+\+|gcc_s)\.so") if sys.platform.startswith("linux") else None
+
+
 def keep(entry):
     dest, src = entry[0], entry[1]
+    if SYSTEM_LIBS is not None and SYSTEM_LIBS.match(os.path.basename(dest)):
+        return False
     path = f"{dest} {src}"
     if UNUSED.search(path):
         return False

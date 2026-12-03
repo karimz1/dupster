@@ -2,22 +2,15 @@
 #   pwsh packaging/windows/smoke-installer.ps1 dist/gui/dupster-setup-windows-amd64.exe [-AllUsers]
 param(
     [Parameter(Mandatory = $true)][string]$Setup,
-    [switch]$AllUsers
+    [switch]$AllUsers,
+    [string]$Shots = 'smoke-screenshots'
 )
 $ErrorActionPreference = 'Stop'
-
-function Fail($message) { Write-Error $message; exit 1 }
-
-function Run($file, $arguments) {
-    Write-Host "+ $file $arguments"
-    $out = New-TemporaryFile
-    $err = New-TemporaryFile
-    $p = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru -NoNewWindow `
-        -RedirectStandardOutput $out -RedirectStandardError $err
-    $text = (Get-Content $out -Raw) + (Get-Content $err -Raw)
-    if ($text) { Write-Host $text }
-    return @{ Code = $p.ExitCode; Output = "$text" }
-}
+. (Join-Path $PSScriptRoot 'common.ps1')
+New-Item -ItemType Directory -Force -Path $Shots | Out-Null
+$Shots = (Resolve-Path $Shots).Path
+$arch = if ($Setup -match 'arm64') { 'arm64' } else { 'amd64' }
+$scope = if ($AllUsers) { 'everyone' } else { 'just-me' }
 
 $root = if ($AllUsers) { 'HKLM:' } else { 'HKCU:' }
 $dir = if ($AllUsers) { Join-Path $env:ProgramFiles 'Dupster' } else { Join-Path $env:LOCALAPPDATA 'Programs\Dupster' }
@@ -57,15 +50,24 @@ foreach ($key in @($menuKey, $bgKey)) {
     Write-Host "Context menu: '$label' -> $command"
 }
 
-# The installed app runs
+# Uninstaller registered, shortcut points at the installed exe
+if (-not (Test-Path (($entry.UninstallString -replace '"', '') -replace ' /ALLUSERS', ''))) { Fail "UninstallString points nowhere: $($entry.UninstallString)" }
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+if ($lnk.TargetPath -ne (Join-Path $dir 'Dupster.exe')) { Fail "Start Menu shortcut points to $($lnk.TargetPath)" }
+Write-Host "Start Menu shortcut -> $($lnk.TargetPath)"
+
+# The installed app runs and scans, started the way the context menu starts it
 $exe = Join-Path $dir 'Dupster.exe'
-$r = Run $exe '--version'
-if ($r.Code -ne 0 -or $r.Output -notmatch 'Dupster \d') { Fail '--version failed' }
+$data = New-TestFolder
+Test-App $exe $data (Join-Path $Shots "windows-$arch-installed-$scope.png")
+$menuCommand = (Get-ItemProperty "$menuKey\command").'(default)' -replace '%V', $data
+Write-Host "Context menu command for the test folder: $menuCommand"
+$menuExe, $menuArgs = ($menuCommand -split '" ', 2)
 $env:QT_QPA_PLATFORM = 'offscreen'
-$r = Run $exe '--self-test'
-if ($r.Code -ne 0 -or $r.Output -notmatch 'self-test passed') { Fail '--self-test failed' }
-$r = Run $exe "gui `"$env:TEMP`" --self-test"
-if ($r.Code -ne 0) { Fail 'Starting with a folder (as the context menu does) failed' }
+$env:DUPSTER_SELF_TEST_EXPECT_GROUPS = '3'
+$r = Run ($menuExe.Trim('"')) "$menuArgs --self-test"
+Remove-Item Env:DUPSTER_SELF_TEST_EXPECT_GROUPS
+if ($r.Code -ne 0 -or $r.Output -notmatch 'found 3 groups') { Fail 'The context menu command did not scan the folder' }
 
 # Uninstall; the uninstaller copies itself away and returns early, so wait for it.
 $uargs = if ($AllUsers) { '/S /ALLUSERS' } else { '/S' }

@@ -1,6 +1,8 @@
 """Start the Dupster desktop app."""
 
+import os
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -145,9 +147,18 @@ def run_app(
     app.aboutToQuit.connect(controller.shutdown)
     if self_test:
         result = {"code": 1}
+        shot = os.environ.get("DUPSTER_SELF_TEST_SCREENSHOT", "")
+        expect = os.environ.get("DUPSTER_SELF_TEST_EXPECT_GROUPS", "")
+        window = engine.rootObjects()[0]
 
-        def finish(engine=engine) -> None:
-            problems = self_test_report(engine)
+        def save(suffix: str) -> None:
+            if shot:
+                root, ext = os.path.splitext(shot)
+                path = f"{root}-{suffix}{ext or '.png'}"
+                ok = window.grabWindow().save(path)
+                print(f"self-test: screenshot {path}" + ("" if ok else " FAILED"))
+
+        def finish(problems: list) -> None:
             for problem in problems:
                 print(f"self-test: {problem}", file=sys.stderr)
             if not problems:
@@ -155,7 +166,35 @@ def run_app(
             result["code"] = 1 if problems else 0
             app.quit()
 
-        QTimer.singleShot(1500, finish)
+        def scanned(started: float) -> None:
+            if controller.page != "results":
+                if time.monotonic() - started > 120:
+                    finish(["the scan did not finish within 2 minutes"])
+                else:
+                    QTimer.singleShot(200, lambda: scanned(started))
+                return
+            QTimer.singleShot(800, lambda: report_scan())
+
+        def report_scan() -> None:
+            save("results")
+            groups, files = controller.groupCount, controller.filesScanned
+            print(f"self-test: scanned {files} files, found {groups} groups of duplicates")
+            problems = []
+            if expect and groups != int(expect):
+                problems.append(f"expected {expect} duplicate groups, found {groups}")
+            finish(problems)
+
+        def check(engine=engine) -> None:
+            problems = self_test_report(engine)
+            save("start")
+            if problems or not folder:
+                finish(problems)
+                return
+            controller.setMinSizeIndex(0)
+            controller.startScan()
+            scanned(time.monotonic())
+
+        QTimer.singleShot(1500, check)
         app.exec()
         _teardown(engine, controller)
         return result["code"]
