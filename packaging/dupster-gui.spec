@@ -25,9 +25,10 @@ UNUSED = re.compile(
     r"[\\/](qml[\\/](Qt3D|QtQuick3D|QtWebEngine|QtWebView|QtWebChannel|QtMultimedia|QtCharts"
     r"|QtGraphs|QtDataVisualization|QtLocation|QtPositioning|QtSensors|QtScxml|QtRemoteObjects"
     r"|QtTest|QtTextToSpeech|QtSpatialAudio|QtQuickUltralite|QtInsightTracker|QtNetworkAuth)"
-    r"|qml[\\/]QtQuick[\\/](VirtualKeyboard|Scene3D|Scene2D|Pdf|Particles|Timeline|NativeStyle)"
+    r"|qml[\\/]QtQuick[\\/](VirtualKeyboard|Scene3D|Scene2D|Pdf|Particles|Timeline|NativeStyle"
+    r"|LocalStorage)|qml[\\/]QtQml[\\/]DesignSupport"
     r"|qml[\\/]QtQuick[\\/]Controls[\\/](Material|Universal|Imagine|FluentWinUI3|Fusion|iOS|macOS"
-    r"|Windows)"
+    r"|Windows|Native)"
     r"|qml[\\/]QtQuick[\\/]Dialogs[\\/]quickimpl[\\/]qml[\\/]\+"
     r"|qml[\\/]Qt[\\/]labs[\\/](StyleKit|platform|wavefrontmesh|animation|synchronizer|sharedimage)"
     r"|qml[\\/]QtWayland[\\/]Compositor"
@@ -43,7 +44,7 @@ UNUSED_LIBS = re.compile(
     r"|ShaderTools|SpatialAudio|TextToSpeech|Sql|Bluetooth|Nfc|SerialPort|Lottie|Widgets"
     r"|QuickControls2(Material|Universal|Imagine|FluentWinUI3|Fusion|Native|IOS|MacOS|Windows)"
     r"|LabsStyleKit|LabsPlatform|LabsWavefrontMesh|LabsAnimation|LabsSynchronizer|LabsSharedImage"
-    r"|WaylandCompositor|QuickParticles|QuickTimeline|QmlDesignSupport)[A-Za-z]*)",
+    r"|WaylandCompositor|QuickParticles|QuickTimeline|QmlDesignSupport|QmlLocalStorage)[A-Za-z]*)",
 )
 
 

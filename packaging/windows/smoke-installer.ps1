@@ -27,8 +27,8 @@ $bgKey = "$root\Software\Classes\Directory\Background\shell\Dupster"
 $startMenu = if ($AllUsers) { [Environment]::GetFolderPath('CommonPrograms') } else { [Environment]::GetFolderPath('Programs') }
 $shortcut = Join-Path $startMenu 'Dupster.lnk'
 
-$args = if ($AllUsers) { '/S /ALLUSERS' } else { '/S' }
-$r = Run (Resolve-Path $Setup) $args
+$installArgs = if ($AllUsers) { '/S /ALLUSERS' } else { '/S' }
+$r = Run (Resolve-Path $Setup).Path $installArgs
 if ($r.Code -ne 0) { Fail "Installer exited with $($r.Code)" }
 
 # Files
