@@ -15,7 +15,7 @@ ListView {
     currentIndex: backend.currentRow
     highlightFollowsCurrentItem: false
     reuseItems: true
-    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    ScrollBar.vertical: AppScrollBar {}
 
     Connections {
         target: backend

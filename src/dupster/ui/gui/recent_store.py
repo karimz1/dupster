@@ -19,7 +19,17 @@ CREATE TABLE IF NOT EXISTS recent_folders (
     use_count INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS recent_by_time ON recent_folders(last_used DESC);
+CREATE TABLE IF NOT EXISTS removal_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    time REAL NOT NULL,
+    action TEXT NOT NULL,
+    path TEXT NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    kept TEXT NOT NULL DEFAULT '',
+    sha256 TEXT NOT NULL DEFAULT ''
+);
 """
+HISTORY_LIMIT = 5000
 
 
 @dataclass(frozen=True)
@@ -157,3 +167,25 @@ class RecentStore:
         now = time.time()
         for i, path in enumerate(reversed(list(paths))):
             self.add(str(path), when=now - len(paths) + i)
+
+    # -------------------------------------------------------- removal log
+    def log_removals(self, rows: list) -> None:
+        """Append (time, action, path, size, kept, sha256) rows; keeps the newest few thousand."""
+        if not rows:
+            return
+        self._run(
+            "INSERT INTO removal_log(time, action, path, size, kept, sha256) VALUES (?, ?, ?, ?, ?, ?)",
+            [tuple(r) for r in rows],
+            many=True,
+        )
+        self._run(
+            "DELETE FROM removal_log WHERE id NOT IN "
+            "(SELECT id FROM removal_log ORDER BY id DESC LIMIT ?)",
+            (HISTORY_LIMIT,),
+        )
+
+    def removal_history(self, limit: int = 200) -> list:
+        return self._run(
+            "SELECT time, action, path, size, kept, sha256 FROM removal_log ORDER BY id DESC LIMIT ?",
+            (int(limit),),
+        )

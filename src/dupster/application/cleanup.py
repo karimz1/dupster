@@ -15,10 +15,15 @@ plan of `PlanItem`s (what to keep, what to remove) and hands it to
 
 Files moved to the Trash are remembered with their new location, so
 `purge_trashed` can later delete exactly those files for good (and nothing
-else in the Trash) once the user asks to free the space.
+else in the Trash) once the user asks to free the space, and
+`restore_trashed` can put them back where they were.
+
+`remove_empty_folders` optionally tidies up the folders a cleanup left empty,
+never above or at the scanned folder and never in protected system folders.
 """
 
 import os
+import shutil
 import stat
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -67,6 +72,7 @@ class TrashedFile:
     device: int = 0
     inode: int = 0
     mtime_ns: int = 0
+    is_dir: bool = False  # an empty folder removed after its duplicates
 
 
 @dataclass
@@ -77,6 +83,7 @@ class CleanupReport:
     failed: list[tuple[str, str]] = field(default_factory=list)
     bytes_reclaimed: int = 0
     trashed: list[TrashedFile] = field(default_factory=list)
+    removed_folders: list[str] = field(default_factory=list)
 
     @property
     def removed_count(self) -> int:
@@ -252,6 +259,7 @@ class PurgeReport:
     removed: list[str] = field(default_factory=list)  # original paths
     failed: list[tuple[str, str]] = field(default_factory=list)
     bytes_freed: int = 0
+    removed_folders: list[str] = field(default_factory=list)
 
 
 def _parts(path: str) -> list[str]:
@@ -328,6 +336,15 @@ def purge_trashed(
     report = PurgeReport()
     total = len(entries)
     for done, entry in enumerate(entries, start=1):
+        if entry.is_dir:
+            problem = _purge_folder(entry)
+            if problem is None:
+                report.removed_folders.append(entry.original)
+            else:
+                report.failed.append((entry.original, problem))
+            if on_progress is not None:
+                on_progress(done, total)
+            continue
         problem = _still_ours(entry)
         if problem is None:
             try:
@@ -347,4 +364,191 @@ def purge_trashed(
             report.failed.append((entry.original, problem))
         if on_progress is not None:
             on_progress(done, total)
+    return report
+
+
+# ------------------------------------------------------------ empty folders
+# Files the OS drops into folders by itself. A folder holding only these counts
+# as empty; anything else (hidden files included) keeps the folder.
+IGNORABLE_FILES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
+
+
+def _inside(path: str, root: str) -> bool:
+    """True when `path` is strictly below `root`."""
+    path, root = os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(root))
+    if path == root:
+        return False
+    try:
+        return os.path.commonpath([path, root]) == root
+    except ValueError:  # different drives
+        return False
+
+
+def folder_is_empty(path: str) -> bool:
+    """No files or folders at all, apart from the OS's own junk files."""
+    try:
+        with os.scandir(path) as it:
+            for entry in it:
+                if entry.name.lower() not in IGNORABLE_FILES:
+                    return False
+                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                    return False
+    except OSError:
+        return False
+    return True
+
+
+def empty_folder_candidates(removed: Iterable[str], root: str) -> list[str]:
+    """Folders of removed files and their parents, strictly inside `root`.
+
+    Deepest first, so a parent is only looked at after its children."""
+    out: set[str] = set()
+    for path in removed:
+        folder = os.path.dirname(os.path.abspath(path))
+        while _inside(folder, root) and folder not in out:
+            out.add(folder)
+            folder = os.path.dirname(folder)
+    return sorted(out, key=lambda p: (-len(_parts(p)), p))
+
+
+def remove_empty_folders(
+    removed: Iterable[str],
+    root: str,
+    *,
+    mode: RemovalMode = RemovalMode.TRASH,
+    trash: Optional[TrashFn] = None,
+    report: Optional[CleanupReport] = None,
+) -> CleanupReport:
+    """Remove the folders `removed` files left empty, walking up to `root`.
+
+    `root` itself, anything outside it, symlinks and protected system folders
+    are never touched. In trash mode folders go to the Trash (recoverable,
+    recorded in `report.trashed` with ``is_dir``); in delete mode the junk
+    files are deleted and the folder is removed.
+    """
+    mode = RemovalMode(mode)
+    report = report or CleanupReport(mode=mode, dry_run=False)
+    if mode is RemovalMode.TRASH:
+        trash = trash or default_trash()
+        if trash is None:
+            raise TrashUnavailableError("Moving to the Trash is not available.")
+    for folder in empty_folder_candidates(removed, root):
+        if os.path.islink(folder) or not os.path.isdir(folder):
+            continue
+        if is_os_protected(folder) or is_os_protected(folder + os.sep):
+            continue
+        if not folder_is_empty(folder):
+            continue
+        try:
+            if mode is RemovalMode.TRASH:
+                st = os.lstat(folder)
+                location = trash(folder)  # type: ignore[misc]
+                if isinstance(location, str) and location and location != folder:
+                    report.trashed.append(
+                        TrashedFile(
+                            original=folder,
+                            location=location,
+                            size=0,
+                            device=st.st_dev,
+                            inode=st.st_ino,
+                            is_dir=True,
+                        )
+                    )
+            else:
+                with os.scandir(folder) as it:
+                    junk = [e.path for e in it]
+                for path in junk:
+                    os.remove(path)
+                os.rmdir(folder)
+        except Exception as exc:  # noqa: BLE001
+            report.failed.append((folder, str(exc) or exc.__class__.__name__))
+            continue
+        report.removed_folders.append(folder)
+    return report
+
+
+def _purge_folder(entry: TrashedFile) -> Optional[str]:
+    """Delete an empty folder Dupster moved to the Trash, if it is still empty."""
+    if not is_trash_location(entry.location):
+        return "This folder is not in the Trash."
+    if os.path.islink(entry.location) or not os.path.isdir(entry.location):
+        return "This folder is no longer in the Trash."
+    if not folder_is_empty(entry.location):
+        return "This folder is not empty any more."
+    try:
+        shutil.rmtree(entry.location)
+    except OSError as exc:
+        return str(exc) or "The folder could not be deleted."
+    for extra in trash_companions(entry.location):
+        try:
+            if os.path.isfile(extra):
+                os.remove(extra)
+        except OSError:
+            pass
+    return None
+
+
+# ------------------------------------------------------------------- undo
+@dataclass
+class RestoreReport:
+    restored: list[str] = field(default_factory=list)  # original paths, files only
+    restored_folders: list[str] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.failed
+
+
+def _move_back(location: str, original: str) -> None:
+    os.makedirs(os.path.dirname(original), exist_ok=True)
+    shutil.move(location, original)
+    for extra in trash_companions(location):
+        try:
+            if os.path.isfile(extra):
+                os.remove(extra)
+        except OSError:
+            pass  # a stale Trash entry is harmless
+
+
+def restore_trashed(entries: Sequence[TrashedFile]) -> RestoreReport:
+    """Put files (and empty folders) Dupster moved to the Trash back in place.
+
+    Folders come back first, outermost first, so their files have a home. A
+    file is left in the Trash and reported when it is no longer there, changed
+    since, or something else now has its original name.
+    """
+    report = RestoreReport()
+    folders = sorted((e for e in entries if e.is_dir), key=lambda e: len(_parts(e.original)))
+    for entry in folders:
+        if os.path.isdir(entry.original) and not os.path.islink(entry.original):
+            report.restored_folders.append(entry.original)  # already back
+            continue
+        if os.path.lexists(entry.original):
+            report.failed.append((entry.original, "Something else now has this name."))
+            continue
+        if not os.path.isdir(entry.location):
+            report.failed.append((entry.original, "This folder is no longer in the Trash."))
+            continue
+        try:
+            _move_back(entry.location, entry.original)
+        except OSError as exc:
+            report.failed.append((entry.original, str(exc) or exc.__class__.__name__))
+            continue
+        report.restored_folders.append(entry.original)
+    for entry in entries:
+        if entry.is_dir:
+            continue
+        problem = _still_ours(entry)
+        if problem is None and os.path.lexists(entry.original):
+            problem = "A file with this name is already there."
+        if problem is None:
+            try:
+                _move_back(entry.location, entry.original)
+            except OSError as exc:
+                problem = str(exc) or exc.__class__.__name__
+        if problem is None:
+            report.restored.append(entry.original)
+        else:
+            report.failed.append((entry.original, problem))
     return report

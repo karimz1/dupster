@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Desktop app: the steps at the top (Choose folder, Scan, Review, Done) are clickable, also with the keyboard (Tab, Enter, Alt+1..4) and screen readers. Steps you cannot go to yet are disabled.
+- Desktop app: Review shows the filters of the scan as chips (folder, file type, size, hidden files). "Change filters" opens the same options as the start screen and scans again; it asks first when files were picked by hand.
+- Desktop app: "Also remove folders left empty" when moving to the Trash (off by default, remembered). Only folders with nothing left in them (`.DS_Store`, `Thumbs.db` and `desktop.ini` aside) inside the scanned folder go, never the scanned folder itself or system folders. "Free up space now" deletes them too. The TUI has `--remove-empty-folders`.
+- Desktop app: "Undo" on the done screen puts the copies (and removed folders) back from the Trash, skipping and reporting anything whose name is taken or that is no longer in the Trash. Not offered after "Free up space now".
+- Desktop app: "What was removed" lists every removed file with its size, the kept copy, the SHA-256, the time and what happened, and saves it as a web page, plain text or JSON. Removals are also kept in a local history.
+
+### Changed
+- Desktop app: the Start button sits in an action bar that is always visible, plus one on the "ready to scan" card; scrollbars are always visible when there is more to see. The start screen fits without scrolling at 1024x768.
+- Desktop app: opens maximized (not full screen) and remembers whether you left it maximized and its size.
+- Desktop app: "Scan another folder" is now "Start a new search".
+- Desktop app: the "A tool by Karim Zouine" footer is gone; About says "An independent project by Karim Zouine, developed in his spare time."
+
+### Removed
+- Desktop app: the dry run option. The core `dry_run` stays for scripts.
+
 ## [0.2.0-rc.2] - 2026-12-03
 
 Release candidate for testing the desktop app downloads.

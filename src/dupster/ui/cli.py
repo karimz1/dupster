@@ -94,6 +94,12 @@ def main(
         "--follow-symlinks",
         help="Follow symlinks. Off by default so a link is never mistaken for a real copy.",
     ),
+    remove_empty_folders: bool = typer.Option(
+        False,
+        "--remove-empty-folders",
+        help="After deleting duplicates, also delete folders they leave empty "
+        "(never the scanned folder itself).",
+    ),
     export_json: Optional[Path] = typer.Option(
         None, "--export-json", help="Scan and export duplicate groups to a new JSON file."
     ),
@@ -130,6 +136,7 @@ def main(
         min_size=min_size,
         verify=verify,
         follow_symlinks=follow_symlinks,
+        remove_empty_folders=remove_empty_folders,
     )
     try:
         app.run()

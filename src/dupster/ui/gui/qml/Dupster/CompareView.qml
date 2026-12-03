@@ -111,7 +111,7 @@ Item {
             model: view.files
             boundsBehavior: Flickable.StopAtBounds
             readonly property int perPage: Math.min(Math.max(view.files.length, 1), 3)
-            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.horizontal: AppScrollBar {}
 
             delegate: Rectangle {
                 id: fileCard

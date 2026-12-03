@@ -41,6 +41,7 @@ from dupster.application.cleanup import (
     UnsafePlanError,
     execute_plan,
     plan_from_dicts,
+    remove_empty_folders,
 )
 from dupster.application.planner import (
     bulk_delete_plan,
@@ -1133,6 +1134,7 @@ class DupsterApp(App):
         min_size: int = 0,
         verify: bool = False,
         follow_symlinks: bool = False,
+        remove_empty_folders: bool = False,
     ) -> None:
         _ensure_current_event_loop()
         super().__init__()
@@ -1144,6 +1146,7 @@ class DupsterApp(App):
         self.scan_min_size = min_size
         self.scan_verify = verify
         self.scan_follow_symlinks = follow_symlinks
+        self.remove_empty_folders = remove_empty_folders
         self.last_stats = None
         self._scan_cancel: threading.Event | None = None
         self._scan_task: asyncio.Task | None = None
@@ -1875,6 +1878,12 @@ class DupsterApp(App):
         except UnsafePlanError as exc:
             self.notify(f"Nothing deleted: {exc}", severity="error")
             return None
+        if self.remove_empty_folders and report.removed:
+            remove_empty_folders(
+                report.removed, self._scan_root_path(), mode=RemovalMode.DELETE, report=report
+            )
+            if report.removed_folders:
+                self.notify(f"Removed {len(report.removed_folders)} empty folder(s).")
         if report.failed:
             self.notify("Some files could not be deleted.", severity="error")
         return report

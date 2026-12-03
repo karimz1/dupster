@@ -15,7 +15,7 @@ GridView {
     leftMargin: 14
     rightMargin: 14
     reuseItems: true
-    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    ScrollBar.vertical: AppScrollBar {}
 
     delegate: Item {
         id: cell

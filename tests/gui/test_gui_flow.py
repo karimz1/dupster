@@ -173,7 +173,7 @@ def test_free_up_space_falls_back_to_open_trash_when_locations_are_unknown(
     controller, window, warnings = make_ui(root)
     _scan(qtbot, window, controller)
     controller.applyRule("newest")
-    controller.removeMarked(False)
+    controller.removeMarked()
     qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
     pump(300)
     assert not controller.canFreeUpSpace
@@ -221,11 +221,10 @@ def test_links_open_in_the_browser(qtbot, make_ui, demo, desktop):
     controller, window, warnings = make_ui(root)
     click(window, find(window, "donateButton"))
     click(window, find(window, "repoButton"))
-    click(window, find(window, "authorLink"), x_ratio=0.8)
+    assert find(window, "authorLink", visible_only=False) is None  # only in About now
     assert desktop.urls == [
         "https://www.paypal.com/paypalme/KarimZouine972",
         "https://github.com/karimz1/dupster",
-        "https://www.karimzouine.com/",
     ]
     click(window, find(window, "aboutButton"))
     pump(300)
@@ -240,6 +239,10 @@ def test_links_open_in_the_browser(qtbot, make_ui, demo, desktop):
         "https://github.com/karimz1/dupster",
         "https://www.paypal.com/paypalme/KarimZouine972",
     ]
+    author = find(window, "aboutAuthorLink")
+    assert "independent project" in author.property("text")
+    author.linkActivated.emit("author")
+    assert desktop.urls[-1] == "https://www.karimzouine.com/"
     assert warnings == []
 
 

@@ -102,24 +102,20 @@ def test_rules_filters_and_views(qapp, settings, library):
         assert controller.viewMode == mode
 
 
-def test_dry_run_changes_nothing(qapp, settings, library):
-    root, files = library
-    controller, trashed = make_controller(qapp, settings, root)
+def test_the_desktop_app_has_no_dry_run(qapp, settings, library):
+    root, _ = library
+    controller, _ = make_controller(qapp, settings, root)
     scan(controller)
-    controller.removeMarked(True)
+    controller.removeMarked()
     wait_for(lambda: controller.page == "done")
-    report = controller.lastReport
-    assert report["dryRun"] and report["removed"] == 3
-    assert trashed == []
-    assert all(os.path.exists(p) for p in files.values())
-    assert controller.groupCount == 2
+    assert "dryRun" not in controller.lastReport
 
 
 def test_move_to_trash_keeps_one_copy_and_updates_results(qapp, settings, library):
     root, files = library
     controller, trashed = make_controller(qapp, settings, root)
     scan(controller)
-    controller.removeMarked(False)
+    controller.removeMarked()
     wait_for(lambda: controller.page == "done")
     assert sorted(trashed) == sorted([files["backup"], files["copy"], files["doc_copy"]])
     assert os.path.exists(files["original"]) and os.path.exists(files["doc"])

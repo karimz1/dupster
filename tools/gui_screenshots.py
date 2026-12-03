@@ -73,6 +73,7 @@ def main() -> None:
     recent += ["Pictures/Iceland Trip", "Documents/Taxes", "Old Backup (USB)"]
     settings.setValue("recentFolders", [str(home / name) for name in recent])
     settings.setValue("theme", "light")
+    settings.setValue("window/maximized", False)
     settings.setValue("language", "en")
     controller = Controller(settings=settings)
     controller.open_url = lambda url: None
@@ -205,7 +206,7 @@ def main() -> None:
     controller.updater.dismiss()
     pump(400)
 
-    controller.removeMarked(False)
+    controller.removeMarked()
     wait_for(lambda: controller.page == "done")
     shot("17-done-free-up-space", 1200)
     controller.setThemeMode("dark")

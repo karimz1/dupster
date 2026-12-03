@@ -19,6 +19,7 @@ def qapp():
 def settings(tmp_path):
     store = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     store.setValue("language", "en")  # tests read English text, whatever the runner's locale
+    store.setValue("window/maximized", False)  # a known 1440x900 window
     return store
 
 

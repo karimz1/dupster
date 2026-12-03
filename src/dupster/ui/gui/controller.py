@@ -20,6 +20,7 @@ from PySide6.QtCore import (
     QFile,
     QObject,
     QSettings,
+    QSize,
     QStandardPaths,
     QTimer,
     QUrl,
@@ -29,16 +30,20 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from dupster import __version__
+from dupster.application import removal_log
 from dupster.application.cleanup import (
     CleanupReport,
     PurgeReport,
     RemovalMode,
+    RestoreReport,
     TrashUnavailableError,
     UnsafePlanError,
     default_trash,
     execute_plan,
     plan_from_marks,
     purge_trashed,
+    remove_empty_folders,
+    restore_trashed,
 )
 from dupster.application.scanner import find_duplicates_detailed_async
 from dupster.application.selection import FileInfo, KeepRule, marks_for_rule
@@ -209,11 +214,12 @@ class RemovalWorker(QObject):
     finished = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, plan: list, dry_run: bool, trash):
+    def __init__(self, plan: list, trash, root: str = "", remove_empty: bool = False):
         super().__init__()
         self.plan = plan
-        self.dry_run = dry_run
         self.trash = trash
+        self.root = root
+        self.remove_empty = remove_empty
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="dupster-gui-trash", daemon=True).start()
@@ -223,10 +229,11 @@ class RemovalWorker(QObject):
             report = execute_plan(
                 self.plan,
                 mode=RemovalMode.TRASH,
-                dry_run=self.dry_run,
                 trash=self.trash,
                 on_progress=lambda d, t: self.progressed.emit(d, t),
             )
+            if self.remove_empty and self.root and report.removed:
+                remove_empty_folders(report.removed, self.root, trash=self.trash, report=report)
             self.finished.emit(report)
         except (UnsafePlanError, TrashUnavailableError) as exc:
             self.failed.emit(str(exc))
@@ -250,6 +257,22 @@ class PurgeWorker(QObject):
     def _run(self) -> None:
         report = purge_trashed(self.entries, on_progress=lambda d, t: self.progressed.emit(d, t))
         self.finished.emit(report)
+
+
+class RestoreWorker(QObject):
+    """Puts the files (and folders) a removal just trashed back in place."""
+
+    finished = Signal(object)
+
+    def __init__(self, entries: list):
+        super().__init__()
+        self.entries = entries
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="dupster-gui-undo", daemon=True).start()
+
+    def _run(self) -> None:
+        self.finished.emit(restore_trashed(self.entries))
 
 
 def _trash_readable(entries: list) -> bool:
@@ -284,6 +307,7 @@ class Controller(QObject):
     removalChanged = Signal()
     themeChanged = Signal()
     languageChanged = Signal()
+    stepsChanged = Signal()
     toast = Signal(str, str)
     # message, tone, and the slot name an "Undo" button in the toast should call
     toastAction = Signal(str, str, str)
@@ -349,12 +373,27 @@ class Controller(QObject):
         self._purge: Optional[PurgeReport] = None
         self._purger: Optional[PurgeWorker] = None
         self._purging = False
+        self._restorer: Optional[RestoreWorker] = None
+        self._restoring = False
+        self._restore: Optional[RestoreReport] = None
+        self._log: list = []  # removal_log.RemovedEntry for the last cleanup
         self.trash_fn = qt_trash
         # Hooks the tests replace so nothing leaves the test process.
         self.open_url = open_url
         self.open_trash_fn = open_system_trash
         self._updater = Updater(self._settings, lambda url: self.open_url(url), parent=self)
         self._updater.message.connect(self.toast)
+        # step navigation: the options the shown results were found with
+        self._scanned_setup: Optional[tuple] = None
+        self._pending_setup: Optional[tuple] = None
+        for signal in (
+            self.pageChanged,
+            self.setupChanged,
+            self.resultsChanged,
+            self.removalChanged,
+            self.languageChanged,
+        ):
+            signal.connect(self.stepsChanged)
 
     # ------------------------------------------------------------------ page
     @Property(str, notify=pageChanged)
@@ -365,6 +404,105 @@ class Controller(QObject):
         if page != self._page:
             self._page = page
             self.pageChanged.emit()
+
+    # ---------------------------------------------------------------- window
+    @Property(bool, constant=True)
+    def startMaximized(self) -> bool:  # noqa: N802
+        """Open maximized unless the user last closed the window restored."""
+        value = self._settings.value("window/maximized", True)
+        return value not in (False, "false", "0", 0)
+
+    @Property(QSize, constant=True)
+    def windowSize(self) -> QSize:  # noqa: N802
+        """The restored (not maximized) size the user last had."""
+        try:
+            w = int(self._settings.value("window/width", 1440))
+            h = int(self._settings.value("window/height", 900))
+        except (TypeError, ValueError):
+            w, h = 1440, 900
+        return QSize(max(800, min(w, 10000)), max(600, min(h, 10000)))
+
+    @Slot(bool, int, int)
+    def rememberWindow(self, maximized: bool, width: int, height: int) -> None:  # noqa: N802
+        self._settings.setValue("window/maximized", bool(maximized))
+        if not maximized and width >= 800 and height >= 600:
+            self._settings.setValue("window/width", int(width))
+            self._settings.setValue("window/height", int(height))
+
+    # ------------------------------------------------------- step navigation
+    def _setup(self) -> tuple:
+        return (self._folder, self._kind, self._min_size_index, self._skip_hidden)
+
+    def _busy(self) -> bool:
+        return self._removing or self._purging
+
+    @Property(bool, notify=stepsChanged)
+    def hasResults(self) -> bool:  # noqa: N802
+        return self._scanned_setup is not None
+
+    @Property(bool, notify=stepsChanged)
+    def resultsCurrent(self) -> bool:  # noqa: N802
+        """The shown results were found with the folder and options set now."""
+        return self._scanned_setup is not None and self._scanned_setup == self._setup()
+
+    @Property("QVariantMap", notify=stepsChanged)
+    def reachableSteps(self) -> dict:  # noqa: N802
+        """Which steps of the header stepper can be clicked right now."""
+        busy = self._busy()
+        page = self._page
+        folder_ok = bool(self._folder) and os.path.isdir(self._folder)
+        results = self.resultsCurrent and not busy
+        return {
+            "start": page != "start" and not busy,
+            "scan": page != "scan" and folder_ok and not busy,
+            "results": page != "results" and results,
+            "done": page != "done" and results and self._report is not None,
+        }
+
+    @Slot(str)
+    def goToStep(self, step: str) -> None:  # noqa: N802
+        if not self.reachableSteps.get(step):
+            return
+        if step == "scan":
+            self.startScan()
+            return
+        if self._worker is not None:
+            self._cancel_worker()
+            self._clock.stop()
+        if step == "start":
+            self.setupChanged.emit()
+        self._set_page(step)
+
+    @Property("QVariantMap", notify=stepsChanged)
+    def appliedSetup(self) -> dict:  # noqa: N802
+        """Folder and options of the scan behind the shown results."""
+        if self._scanned_setup is None:
+            return {}
+        folder, kind, min_size, skip_hidden = self._scanned_setup
+        return {
+            "folder": folder,
+            "folderName": os.path.basename(folder.rstrip(os.sep)) or folder,
+            "folderDisplay": self.prettyPath(folder),
+            "kind": kind,
+            "minSizeIndex": min_size,
+            "skipHidden": skip_hidden,
+        }
+
+    @Property(bool, notify=resultsChanged)
+    def selectionEdited(self) -> bool:  # noqa: N802
+        """Files were ticked by hand, so a new scan would throw work away."""
+        return bool(self._marked) and self._rule == ""
+
+    @Slot(str, int, bool)
+    def rescanWith(self, kind: str, min_size_index: int, skip_hidden: bool) -> None:  # noqa: N802
+        """Scan the same folder again with changed options."""
+        if kind in SCAN_KINDS:
+            self._kind = kind
+        if 0 <= min_size_index < len(MIN_SIZES):
+            self._min_size_index = min_size_index
+        self._skip_hidden = bool(skip_hidden)
+        self.setupChanged.emit()
+        self.startScan()
 
     # ----------------------------------------------------------------- about
     @Property(str, constant=True)
@@ -595,6 +733,7 @@ class Controller(QObject):
             return
         self._cancel_worker()
         self._remember(self._folder)
+        self._pending_setup = self._setup()
         self._generation += 1
         self._stage, self._files_found, self._current_dir = "walk", 0, self._folder
         self._done = self._total = 0
@@ -666,7 +805,10 @@ class Controller(QObject):
         stats = payload["stats"]
         self._files_seen = stats.files_seen
         self._scan_seconds = stats.elapsed
+        self._scanned_setup = self._pending_setup
+        self._report, self._purge = None, None
         self.load_groups(payload["groups"])
+        self.removalChanged.emit()
         self._set_page("results")
 
     @Slot(int, str)
@@ -1043,14 +1185,34 @@ class Controller(QObject):
     def removalProgress(self) -> float:  # noqa: N802
         return self._removal_done / self._removal_total if self._removal_total else 0.0
 
+    @Property(bool, notify=setupChanged)
+    def removeEmptyFolders(self) -> bool:  # noqa: N802
+        return self._settings.value("removeEmptyFolders", False) in (True, "true", "1", 1)
+
     @Slot(bool)
-    def removeMarked(self, dry_run: bool) -> None:  # noqa: N802
+    def setRemoveEmptyFolders(self, value: bool) -> None:  # noqa: N802
+        self._settings.setValue("removeEmptyFolders", bool(value))
+        self.setupChanged.emit()
+
+    @Slot()
+    def removeMarked(self) -> None:  # noqa: N802
         plan = self._plan()
-        if not plan or self._removing:
+        if not plan or self._removing or self._restoring:
             return
         self._removing = True
         self._removal_done, self._removal_total = 0, sum(len(i.remove) for i in plan)
-        worker = RemovalWorker(plan, dry_run, self.trash_fn)
+        digests = {g.index: g.digest for g in self._model.groups}
+        self._planned = {
+            path: (
+                item.expected_size,
+                item.keep[0] if item.keep else "",
+                digests.get(item.group, ""),
+            )
+            for item in plan
+            for path in item.remove
+        }
+        root = self._scanned_setup[0] if self._scanned_setup else self._folder
+        worker = RemovalWorker(plan, self.trash_fn, root, self.removeEmptyFolders)
         worker.progressed.connect(self._on_removal_progress)
         worker.finished.connect(self._on_removal_finished)
         worker.failed.connect(self._on_removal_failed)
@@ -1069,8 +1231,21 @@ class Controller(QObject):
         self._removal = None
         self._report = report
         self._purge = None
+        self._restore = None
         self._trashed = list(report.trashed)
         self._can_purge = bool(self._trashed) and _trash_readable(self._trashed)
+        now = time.time()
+        planned = getattr(self, "_planned", {})
+        self._log = [
+            removal_log.RemovedEntry(
+                path, *planned.get(path, (0, "", "")), time=now, action="trash"
+            )
+            for path in report.removed
+        ] + [
+            removal_log.RemovedEntry(folder, 0, "", "", time=now, action="trash", kind="folder")
+            for folder in report.removed_folders
+        ]
+        self._write_history(self._log)
         if not report.dry_run:
             removed = set(report.removed)
             self._marked.difference_update(removed)
@@ -1098,9 +1273,18 @@ class Controller(QObject):
         r = self._report
         if r is None:
             return {}
+        restore = self._restore
         return {
-            "dryRun": r.dry_run,
             "removed": r.removed_count,
+            "folders": len(r.removed_folders),
+            "undone": restore is not None,
+            "restoredCount": len(restore.restored) if restore else 0,
+            "restoredFolders": len(restore.restored_folders) if restore else 0,
+            "restoreFailed": [
+                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._undo_reason(why)}
+                for p, why in (restore.failed if restore else [])[:20]
+            ],
+            "restoreFailedCount": len(restore.failed) if restore else 0,
             "bytes": float(r.bytes_reclaimed),
             "failed": [
                 {
@@ -1114,17 +1298,24 @@ class Controller(QObject):
             "purged": self._purge is not None,
             "purgedBytes": float(self._purge.bytes_freed) if self._purge else 0.0,
             "purgedCount": len(self._purge.removed) if self._purge else 0,
+            "purgedFolders": len(self._purge.removed_folders) if self._purge else 0,
         }
 
     # ------------------------------------------------------ free up space
     @Property(bool, notify=removalChanged)
     def canFreeUpSpace(self) -> bool:  # noqa: N802
         """True when the files just trashed can be found again and deleted for good."""
-        return self._can_purge and bool(self._trashed) and self._purge is None
+        return (
+            self._can_purge
+            and bool(self._trashed)
+            and self._purge is None
+            and self._restore is None
+            and not self._restoring
+        )
 
     @Property(int, notify=removalChanged)
     def trashedCount(self) -> int:  # noqa: N802
-        return len(self._trashed)
+        return sum(1 for t in self._trashed if not t.is_dir)
 
     @Property(float, notify=removalChanged)
     def trashedBytes(self) -> float:  # noqa: N802
@@ -1150,8 +1341,14 @@ class Controller(QObject):
         self._purging = False
         self._purger = None
         self._purge = report
-        gone = set(report.removed)
+        gone = set(report.removed) | set(report.removed_folders)
         self._trashed = [t for t in self._trashed if t.original not in gone]
+        purged = []
+        for entry in self._log:
+            if entry.path in gone:
+                entry.action = "permanent"
+                purged.append(entry)
+        self._write_history(purged)
         self.removalChanged.emit()
         if report.failed:
             self.toast.emit(
@@ -1162,6 +1359,169 @@ class Controller(QObject):
                 ),
                 "error",
             )
+
+    # ---------------------------------------------------------------- undo
+    @Property(bool, notify=removalChanged)
+    def canUndo(self) -> bool:  # noqa: N802
+        """The copies just moved to the Trash can still be put back."""
+        return (
+            bool(self._trashed)
+            and self._purge is None
+            and self._restore is None
+            and not (self._restoring or self._purging or self._removing)
+        )
+
+    @Property(bool, notify=removalChanged)
+    def restoring(self) -> bool:
+        return self._restoring
+
+    def _undo_reason(self, why: str) -> str:
+        """The core's reasons for a file that could not be put back, translated."""
+        known = {
+            "A file with this name is already there.": self.tr(
+                "a file with this name is already there"
+            ),
+            "Something else now has this name.": self.tr("a file with this name is already there"),
+            "This file is no longer in the Trash.": self.tr("no longer in the %1").replace(
+                "%1", self.trashName
+            ),
+            "This file is not in the Trash.": self.tr("no longer in the %1").replace(
+                "%1", self.trashName
+            ),
+            "This folder is no longer in the Trash.": self.tr("no longer in the %1").replace(
+                "%1", self.trashName
+            ),
+            "This file changed after it was moved to the Trash.": self.tr(
+                "changed in the meantime"
+            ),
+            "This file could not be matched to the one Dupster moved.": self.tr(
+                "changed in the meantime"
+            ),
+            "This is not a regular file any more.": self.tr("changed in the meantime"),
+        }
+        return known.get(why, why)
+
+    @Slot()
+    def undoRemoval(self) -> None:  # noqa: N802
+        if not self.canUndo:
+            return
+        self._restoring = True
+        worker = RestoreWorker(list(self._trashed))
+        worker.finished.connect(self._on_restored)
+        self._restorer = worker
+        self.removalChanged.emit()
+        worker.start()
+
+    @Slot(object)
+    def _on_restored(self, report: RestoreReport) -> None:
+        self._restoring = False
+        self._restorer = None
+        self._restore = report
+        back = set(report.restored) | set(report.restored_folders)
+        self._trashed = [t for t in self._trashed if t.original not in back]
+        restored = []
+        for entry in self._log:
+            if entry.path in back:
+                entry.action = "restored"
+                restored.append(entry)
+        self._write_history(restored)
+        # The files are back, so the results on screen are out of date.
+        self._scanned_setup = None
+        self.removalChanged.emit()
+        self.resultsChanged.emit()
+        if report.failed:
+            self.toast.emit(
+                self.tr("%Ln file(s) could not be put back.", "", len(report.failed)), "error"
+            )
+
+    # ---------------------------------------------------------- removal log
+    def _write_history(self, entries: list) -> None:
+        try:
+            self._recent_store.log_removals(
+                [
+                    (
+                        e.time,
+                        e.action if e.kind == "file" else f"folder-{e.action}",
+                        e.path,
+                        e.size,
+                        e.kept,
+                        e.sha256,
+                    )
+                    for e in entries
+                ]
+            )
+        except Exception:  # noqa: BLE001 - the history is a nicety, never a blocker
+            pass
+
+    @Property("QVariantList", notify=removalChanged)
+    def removalLog(self) -> list:  # noqa: N802
+        return [
+            {
+                "name": os.path.basename(e.path.rstrip(os.sep)) or e.path,
+                "folder": self.prettyPath(os.path.dirname(e.path)),
+                "path": e.path,
+                "kept": self.prettyPath(e.kept),
+                "sha256": e.sha256,
+                "size": self.formatSize(e.size) if e.kind == "file" else "",
+                "time": self._format_date(e.time),
+                "action": e.action,
+                "kind": e.kind,
+            }
+            for e in self._log[:1000]
+        ]
+
+    def _log_labels(self) -> dict:
+        files = [e for e in self._log if e.kind == "file"]
+        return {
+            "title": self.tr("Dupster removal report"),
+            "created": self.tr("Created"),
+            "summary": self.tr("%Ln file(s), %1", "", len(files)).replace(
+                "%1", self.formatSize(sum(e.size for e in files))
+            ),
+            "path": self.tr("File"),
+            "size": self.tr("Size"),
+            "kept": self.tr("Kept copy"),
+            "sha256": self.tr("SHA-256"),
+            "time": self.tr("Time"),
+            "action": self.tr("What happened"),
+            "trash": self.tr("Moved to the %1").replace("%1", self.trashName),
+            "permanent": self.tr("Deleted for good"),
+            "restored": self.tr("Put back"),
+            "folder": self.tr("Empty folder"),
+        }
+
+    def render_removal_log(self, fmt: str) -> str:
+        labels = self._log_labels()
+        if fmt == "json":
+            return removal_log.to_json(self._log, app_version=__version__)
+        if fmt == "html":
+            return removal_log.to_html(
+                self._log, labels, self.formatSize, lang=self.languageCode, app_version=__version__
+            )
+        return removal_log.to_text(self._log, labels, self.formatSize)
+
+    @Slot(str, str, result=bool)
+    def exportRemovalLog(self, url: str, fmt: str) -> bool:  # noqa: N802
+        """Save the removal summary as json, html or txt (picked by `fmt` or the file name)."""
+        path = _local_path(url)
+        if not path:
+            return False
+        ext = os.path.splitext(path)[1].lower().lstrip(".")
+        fmt = fmt or {"json": "json", "html": "html", "htm": "html"}.get(ext, "txt")
+        if not ext:
+            path += {"json": ".json", "html": ".html"}.get(fmt, ".txt")
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(self.render_removal_log(fmt))
+        except OSError as exc:
+            self.toast.emit(
+                self.tr("Could not save the summary: %1").replace("%1", str(exc)), "error"
+            )
+            return False
+        self.toast.emit(
+            self.tr("Summary saved to %1").replace("%1", self.prettyPath(path)), "success"
+        )
+        return True
 
     @Slot()
     def backToResults(self) -> None:  # noqa: N802
