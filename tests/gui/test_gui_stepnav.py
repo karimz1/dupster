@@ -12,7 +12,7 @@ from .helpers import click, find, pump
 def _scan(qtbot, window, controller):
     click(window, find(window, "startScanButton"))
     qtbot.waitUntil(lambda: controller.page == "results", timeout=20_000)
-    pump(300)
+    pump(800)  # let the page transition settle before clicking inside it
 
 
 def _step(window, page):
@@ -52,8 +52,10 @@ def test_steps_are_clickable_only_when_reachable(qtbot, make_ui, library):
 
     # Changing a filter on the start page makes the old results stale.
     click(window, _step(window, "start"))
-    pump(200)
-    click(window, find(window, "kindTile_image"))
+    pump(800)  # page transition
+    tile = find(window, "kindTile_image")
+    click(window, tile)
+    qtbot.waitUntil(lambda: controller.scanKind == "image", timeout=5_000)
     pump(100)
     assert not _reachable(window, "results")
     assert find(window, "backToResultsButton") is None

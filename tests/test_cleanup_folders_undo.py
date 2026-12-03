@@ -183,9 +183,10 @@ def test_tui_can_delete_folders_left_empty(tmp_path):
 
 
 def test_cli_has_a_remove_empty_folders_flag():
-    from typer.testing import CliRunner
+    import typer
 
     from dupster.ui.cli import cli
 
-    result = CliRunner().invoke(cli, ["--help"], env={"COLUMNS": "200"})
-    assert "--remove-empty-folders" in result.output
+    command = typer.main.get_command(cli)
+    flags = [opt for param in command.params for opt in getattr(param, "opts", [])]
+    assert "--remove-empty-folders" in flags
