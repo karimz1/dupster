@@ -1,5 +1,7 @@
 <div align="center">
 
+**English** | [Deutsch](README.de.md) | [中文](README.zh-CN.md)
+
 # dupster
 
 **Free duplicate file finder for Windows, macOS and Linux: find and remove duplicate photos and files safely.**
