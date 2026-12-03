@@ -1,0 +1,157 @@
+import os
+
+from .helpers import pump, wait_for
+
+
+def make_controller(qapp, settings, folder):
+    from dupster.ui.gui.controller import Controller
+
+    controller = Controller(folder=str(folder), settings=settings)
+    trashed = []
+
+    def fake_trash(path):
+        trashed.append(path)
+        os.remove(path)
+
+    controller.trash_fn = fake_trash
+    return controller, trashed
+
+
+def scan(controller):
+    controller.startScan()
+    assert controller.page == "scan"
+    wait_for(lambda: controller.page == "results")
+
+
+def test_scan_groups_and_preselects_all_but_the_oldest(qapp, settings, library):
+    root, files = library
+    controller, _ = make_controller(qapp, settings, root)
+    scan(controller)
+
+    assert controller.groupCount == 2  # hidden .cache copies are skipped by default
+    assert controller.duplicateFileCount == 3
+    assert controller.activeRule == "oldest"
+    marked = set(controller._marked)
+    assert marked == {files["backup"], files["copy"], files["doc_copy"]}
+    photo_size = os.path.getsize(files["original"])
+    assert controller.markedBytes == 2 * photo_size + 9_005
+    assert controller.recentFolders[0]["path"] == str(root)
+
+
+def test_hidden_files_can_be_included(qapp, settings, library):
+    root, _ = library
+    controller, _ = make_controller(qapp, settings, root)
+    controller.setSkipHidden(False)
+    scan(controller)
+    assert controller.groupCount == 3
+
+
+def test_kind_filter_limits_the_scan(qapp, settings, library):
+    root, _ = library
+    controller, _ = make_controller(qapp, settings, root)
+    controller.setScanKind("document")
+    scan(controller)
+    assert controller.groupCount == 1
+    assert controller.currentGroupInfo["kind"] == "document"
+
+
+def test_last_copy_can_never_be_marked(qapp, settings, library):
+    root, files = library
+    controller, _ = make_controller(qapp, settings, root)
+    toasts = []
+    controller.toast.connect(lambda msg, tone: toasts.append(msg))
+    scan(controller)
+    controller.toggleMark(files["original"])
+    pump()
+    assert files["original"] not in controller._marked
+    assert toasts and "always kept" in toasts[0]
+
+    controller.keepOnly(files["copy"])
+    assert files["copy"] not in controller._marked
+    assert {files["original"], files["backup"]} <= controller._marked
+    assert controller.activeRule == ""
+
+
+def test_rules_filters_and_views(qapp, settings, library):
+    root, files = library
+    controller, _ = make_controller(qapp, settings, root)
+    scan(controller)
+
+    controller.applyRule("newest")
+    assert files["original"] in controller._marked and files["copy"] not in controller._marked
+    controller.applyRule("shortest_path")
+    assert files["backup"] not in controller._marked
+    controller.applyRule("none")
+    assert controller.markedCount == 0
+
+    controller.setFilterKind("image")
+    assert controller.visibleGroupCount == 1
+    controller.setFilterKind("all")
+    controller.setFilterText("tax")
+    assert controller.visibleGroupCount == 1
+    assert controller.currentGroupInfo["kind"] == "document"
+    controller.setFilterText("")
+    controller.setSortMode("name")
+    assert controller.groups.visible[0].title == "IMG_1.jpg"
+
+    controller.selectFile(files["copy"])
+    preview = controller.preview
+    assert preview["name"] == "IMG_1 (1).jpg" and preview["copies"] == 3
+    for mode in ("grid", "compare", "list"):
+        controller.setViewMode(mode)
+        assert controller.viewMode == mode
+
+
+def test_dry_run_changes_nothing(qapp, settings, library):
+    root, files = library
+    controller, trashed = make_controller(qapp, settings, root)
+    scan(controller)
+    controller.removeMarked(True)
+    wait_for(lambda: controller.page == "done")
+    report = controller.lastReport
+    assert report["dryRun"] and report["removed"] == 3
+    assert trashed == []
+    assert all(os.path.exists(p) for p in files.values())
+    assert controller.groupCount == 2
+
+
+def test_move_to_trash_keeps_one_copy_and_updates_results(qapp, settings, library):
+    root, files = library
+    controller, trashed = make_controller(qapp, settings, root)
+    scan(controller)
+    controller.removeMarked(False)
+    wait_for(lambda: controller.page == "done")
+    assert sorted(trashed) == sorted([files["backup"], files["copy"], files["doc_copy"]])
+    assert os.path.exists(files["original"]) and os.path.exists(files["doc"])
+    assert controller.lastReport["removed"] == 3
+    assert controller.groupCount == 0
+    controller.newScan()
+    assert controller.page == "start"
+
+
+def test_cancel_returns_to_start(qapp, settings, library):
+    root, _ = library
+    controller, _ = make_controller(qapp, settings, root)
+    controller.startScan()
+    controller.cancelScan()
+    assert controller.page == "start"
+    pump(300)
+    assert controller.page == "start"
+
+
+def test_qt_trash_moves_into_the_freedesktop_trash(qapp, tmp_path, monkeypatch):
+    import sys
+
+    import pytest
+
+    if not sys.platform.startswith("linux"):
+        pytest.skip("checks the freedesktop Trash layout")
+    from dupster.ui.gui.controller import qt_trash
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    victim = tmp_path / "victim.txt"
+    victim.write_text("bye")
+    qt_trash(str(victim))
+    assert not victim.exists()
+    assert (tmp_path / "data" / "Trash" / "files" / "victim.txt").exists()

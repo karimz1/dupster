@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Desktop app preview: `dupster gui [FOLDER]` (install with `pip install "dupster-cli[gui]"`). A guided, beginner friendly window built with PySide6 and Qt Quick that looks the same on every OS, with light and dark mode:
+  - Start screen with a drop zone, popular places, recent folders, file type and minimum size options.
+  - Live scan progress with cancel.
+  - Results as a list, a thumbnail grid, or side by side, with summary cards, search, type filters, sorting and a preview pane.
+  - Auto-select rules: keep the oldest, the newest, or the shortest path.
+  - Move to Trash with a confirmation that shows the space freed, plus a dry run.
+- A shared cleanup service: one place that removes files, validates every plan first, and never removes the last copy of a file, a protected system file, a file that changed since the scan, or a path that is the same file as its keeper.
+- `include` filter for the scanner, used for file type scans.
+
+### Changed
+- The TUI deletes through the shared cleanup service. It still deletes permanently, but now refuses unsafe plans.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

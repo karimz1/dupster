@@ -1,9 +1,13 @@
+import importlib.util
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from dupster.infrastructure.hashing import compute_file_hash
+
+# The desktop app tests need the optional gui extra (PySide6).
+collect_ignore = [] if importlib.util.find_spec("PySide6") else ["gui"]
 
 
 @pytest.fixture()

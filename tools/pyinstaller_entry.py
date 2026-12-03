@@ -8,7 +8,7 @@ from textual.app import App, ComposeResult
 from textual.events import Key
 from textual.widgets import Input, Static
 
-from dupster.ui.cli import about_text, cli
+from dupster.ui.cli import about_text, run
 
 
 class FolderInput(Input):
@@ -60,7 +60,7 @@ def main() -> None:
         if not folder:
             return
         args = ["--", folder]
-    cli(args, prog_name=executable)
+    run(args, prog_name=executable)
 
 
 if __name__ == "__main__":

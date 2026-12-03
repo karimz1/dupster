@@ -138,6 +138,22 @@ dupster ~/src --follow-symlinks
 dupster --help
 ```
 
+### Desktop app (preview)
+
+Not a terminal person? `dupster gui` opens a guided desktop window on the same engine as the TUI. It looks and works the same on Windows, macOS and Linux, in light and dark mode.
+
+```bash
+pip install "dupster-cli[gui]"
+dupster gui ~/Pictures
+```
+
+1. **Choose a folder**: drop it on the window, pick one of your usual places, or reopen a recent folder. You can limit the scan to photos, videos, music or documents and skip small files.
+2. **Scan**: live progress while Dupster finds and compares files. Cancel at any time.
+3. **Review**: every duplicate group as a list, a thumbnail grid, or side by side. Search, filter by type, and let Auto-select pick what to keep (oldest, newest or shortest path), or tick files yourself. One copy of every file is always kept.
+4. **Clean up**: removed copies go to the Trash or Recycle Bin, so you can restore them. A dry run shows what would happen without touching anything.
+
+The desktop app needs PySide6 6.12 or newer, which has no Linux ARM64 wheels yet. It is not part of the standalone executables yet.
+
 ### TUI controls
 
 - `s`: scan again.
@@ -221,6 +237,7 @@ SSD and NVMe drives get concurrent reads. Spinning disks get a single ordered re
 
 ### Notes
 
+- The TUI deletes files permanently after its confirmation step. The desktop app moves them to the Trash.
 - Symlinks are skipped by default. Use `--follow-symlinks` if you need them.
 - Hardlinked files can appear as duplicate groups, but deleting them does not free extra disk space.
 - Hashes are cached for the current session only.
@@ -236,6 +253,10 @@ Development and builds require Python 3.15 or newer. The repository and GitHub A
 ```bash
 uv sync --extra dev
 uv run pytest -v
+uv sync --extra dev --extra gui       # desktop app and its tests
+QT_QPA_PLATFORM=offscreen uv run pytest tests/gui -v
+uv run tools/generate_gui_demo.py temp/demo-home     # needs Pillow
+xvfb-run -a uv run tools/gui_screenshots.py temp/demo-home temp/screenshots
 uv run tools/benchmark.py ~/Downloads
 uv run tools/benchmark.py --generate temp/bench --files 8000
 ```
