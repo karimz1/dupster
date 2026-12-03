@@ -86,11 +86,14 @@ def main() -> None:
     controller.open_trash_fn = lambda: True
     trash_dir = home / ".local" / "share" / "Trash" / "files"
     trash_dir.mkdir(parents=True, exist_ok=True)
-    def fake_trash(path, n=[0]):
+    n = [0]
+
+    def fake_trash(path):
         n[0] += 1
         target = trash_dir / f"{n[0]}-{Path(path).name}"
         shutil.move(path, target)
         return str(target)
+
     controller.trash_fn = fake_trash
     controller.updater.fetch = demo_release_feed()
     engine = create_engine(controller)
