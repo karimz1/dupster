@@ -52,8 +52,12 @@ class RecentStore:
         if folder:
             os.makedirs(folder, exist_ok=True)
         conn = sqlite3.connect(self.db_path, timeout=2.0, check_same_thread=False)
-        conn.executescript(SCHEMA)
-        conn.execute("SELECT count(*) FROM recent_folders").fetchone()
+        try:
+            conn.executescript(SCHEMA)
+            conn.execute("SELECT count(*) FROM recent_folders").fetchone()
+        except sqlite3.Error:
+            conn.close()  # Windows keeps the file locked while it is open
+            raise
         return conn
 
     def _open(self) -> None:
@@ -76,8 +80,16 @@ class RecentStore:
                 os.replace(self.db_path, aside)
                 self.recovered_from = aside
             except OSError:
-                os.remove(self.db_path)
-        self._conn = self._connect()
+                try:
+                    os.remove(self.db_path)
+                except OSError:
+                    pass
+        try:
+            self._conn = self._connect()
+        except (sqlite3.Error, OSError):
+            # Still unusable (locked, read-only disk): keep the list for this session only.
+            self._conn = sqlite3.connect(":memory:", check_same_thread=False)
+            self._conn.executescript(SCHEMA)
 
     def _run(self, sql: str, args: tuple = (), many: bool = False):
         with self._lock:
