@@ -155,3 +155,16 @@ def open_file(path: str) -> bool:
             return False
         return _launch_detached([opener, path])
     return False
+
+
+def is_hidden(path: str, root: str) -> bool:
+    """True when `path`, or a folder between `root` and it, is a dot-file or dot-folder.
+
+    Hidden folders are mostly app data and caches (``.cache``, ``.git``,
+    ``.local``), where removing a "duplicate" can quietly break an app.
+    """
+    try:
+        rel = os.path.relpath(path, root)
+    except ValueError:
+        return False
+    return any(part.startswith(".") and part not in (".", "..") for part in rel.split(os.sep))

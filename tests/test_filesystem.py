@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 
@@ -62,3 +63,12 @@ def test_open_file_reports_launch_failure(monkeypatch, tmp_path):
     monkeypatch.setattr(filesystem.subprocess, "Popen", popen)
 
     assert not open_file(str(path))
+
+
+def test_is_hidden_checks_every_part_below_root(tmp_path):
+    from dupster.infrastructure.filesystem import is_hidden
+
+    root = str(tmp_path / ".config-root")
+    assert not is_hidden(os.path.join(root, "a", "b.txt"), root)
+    assert is_hidden(os.path.join(root, ".cache", "b.txt"), root)
+    assert is_hidden(os.path.join(root, "a", ".DS_Store"), root)
