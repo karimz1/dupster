@@ -376,9 +376,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # Only the apps: dupster-<target> and dupster-gui-<target>, not the
+      # clean-machine screenshots or other proof artifacts.
       - name: Download all binaries
         uses: actions/download-artifact@v8
         with:
+          pattern: dupster-*
           path: assets
           merge-multiple: true
 
@@ -397,7 +400,11 @@ jobs:
             exit 1
           fi
           sha256sum "${binaries[@]}" "${desktop[@]}" > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          # Publish exactly these 15 files, nothing else that may be in assets/.
+          mkdir ../release
+          mv "${binaries[@]}" "${desktop[@]}" SHA256SUMS.txt ../release/
+          ls -l ../release
+          cat ../release/SHA256SUMS.txt
 
       - name: Extract version from tag
         id: get_version
@@ -475,11 +482,11 @@ jobs:
           case "$status" in
             false) echo "Release $TAG is already public."; exit 0 ;;
             true)
-              gh release upload "$TAG" assets/* --clobber
+              gh release upload "$TAG" release/* --clobber
               gh release edit "$TAG" --draft=false
               ;;
             *)
-              gh release create "$TAG" assets/* --verify-tag \
+              gh release create "$TAG" release/* --verify-tag \
                 --title "Release $TAG" --notes-file release-notes.md \
                 --prerelease="$PRERELEASE" --latest="$([ "$PRERELEASE" = true ] && echo false || echo true)"
               ;;
