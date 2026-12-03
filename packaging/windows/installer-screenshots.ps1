@@ -39,14 +39,18 @@ Get-Process Dupster -ErrorAction SilentlyContinue | Stop-Process -Force
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Dupster'
 if (Test-Path "$dir\Uninstall.exe") { Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait }
 
-# The same installer in German and Chinese: pick the language, show two pages, cancel.
-foreach ($lang in @(@{ Name = 'german'; Keys = '{DOWN}' }, @{ Name = 'chinese'; Keys = '{DOWN}{DOWN}' })) {
+# The same installer in German and Chinese. The installer remembers the
+# language it was last run in and then skips the language prompt, so preset it.
+$langKey = 'HKCU:\Software\Dupster'
+foreach ($lang in @(@{ Name = 'german'; Id = 1031 }, @{ Name = 'chinese'; Id = 2052 })) {
+    New-Item -Force -Path $langKey | Out-Null
+    Set-ItemProperty -Path $langKey -Name InstallerLanguage -Value "$($lang.Id)"
     $script:proc = Start-Process -FilePath (Resolve-Path $Setup).Path -PassThru
     Start-Sleep -Seconds 4
-    Press $lang.Keys
-    Press '{ENTER}'; Shot "07-$($lang.Name)-welcome"
+    Shot "07-$($lang.Name)-welcome"
     Press '{ENTER}'; Shot "08-$($lang.Name)-who"
     Press '{ENTER}'; Shot "09-$($lang.Name)-components"
     Stop-Process -Id $script:proc.Id -Force
     Start-Sleep -Seconds 1
 }
+Remove-Item -Force -Recurse $langKey -ErrorAction SilentlyContinue
