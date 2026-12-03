@@ -19,24 +19,21 @@ def _write(p: Path, data: bytes, mtime: float) -> str:
     return str(p)
 
 
-def _png(color: str) -> bytes:
-    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
-    from PySide6.QtGui import QColor, QImage
+def _png(color: str, size=(120, 80)) -> bytes:
+    import io
 
-    image = QImage(120, 80, QImage.Format.Format_RGB32)
-    image.fill(QColor(color))
-    data = QByteArray()
-    buf = QBuffer(data)
-    buf.open(QIODevice.OpenModeFlag.WriteOnly)
-    image.save(buf, "PNG")
-    return bytes(data.data())
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", size, color).save(buf, "PNG")
+    return buf.getvalue()
 
 
 @pytest.fixture()
 def demo(tmp_path, qapp):
     """A small home folder: photos, a text file and an unpreviewable blob, each duplicated."""
     root = tmp_path / "home"
-    photo, other_photo = _png("#38bdf8"), _png("#f97316")
+    photo, other_photo = _png("#38bdf8"), _png("#f97316", size=(90, 60))
     notes = ("# Shopping\n" + "- milk\n" * 400).encode()
     blob = os.urandom(20_000)
     paths = {
@@ -71,6 +68,7 @@ def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
     # ----- start → scan → results
     assert controller.page == "start"
     _scan(qtbot, window, controller)
+    assert len({g.digest for g in controller.groups.groups}) == 4
     assert controller.groupCount == 4
     assert controller.filesScanned >= 10
 
