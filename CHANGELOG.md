@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+First stable release of the Dupster desktop app for Windows, macOS and Linux.
+
+This includes everything from the 0.2.0 release candidates, plus the changes below.
+
 ### Added
 - Desktop app: the steps at the top (Choose folder, Scan, Review, Done) are clickable, also with the keyboard (Tab, Enter, Alt+1..4) and screen readers. Steps you cannot go to yet are disabled.
 - Desktop app: Review shows the filters of the scan as chips (folder, file type, size, hidden files). "Change filters" opens the same options as the start screen and scans again; it asks first when files were picked by hand.
