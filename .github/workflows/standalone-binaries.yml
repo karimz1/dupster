@@ -457,7 +457,7 @@ jobs:
             *)
               gh release create "$TAG" assets/* --verify-tag \
                 --title "Release $TAG" --notes-file release-notes.md \
-                --prerelease="$PRERELEASE"
+                --prerelease="$PRERELEASE" --latest="$([ "$PRERELEASE" = true ] && echo false || echo true)"
               ;;
           esac
 

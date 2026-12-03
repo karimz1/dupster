@@ -12,6 +12,8 @@ ONEFILE = os.environ.get("DUPSTER_ONEFILE") == "1"
 NAME = os.environ.get("DUPSTER_NAME", "Dupster")
 VERSION = os.environ.get("DUPSTER_VERSION", "0.0.0")
 VERSION_FILE = os.environ.get("DUPSTER_VERSION_FILE") or None
+# macOS wants a plain number for the bundle version ("0.2.0", not "0.2.0-rc.1").
+SHORT_VERSION = (re.match(r"\d+\.\d+\.\d+", VERSION) or re.match(".*", "0.0.0")).group(0)
 
 datas = [
     (str(GUI / "qml"), "dupster/ui/gui/qml"),
@@ -118,12 +120,13 @@ else:
             name=f"{NAME}.app",
             icon=icon,
             bundle_identifier="com.karimzouine.dupster",
-            version=VERSION,
+            version=SHORT_VERSION,
             info_plist={
                 "CFBundleName": "Dupster",
                 "CFBundleDisplayName": "Dupster",
-                "CFBundleShortVersionString": VERSION,
-                "CFBundleVersion": VERSION,
+                "CFBundleShortVersionString": SHORT_VERSION,
+                "CFBundleVersion": SHORT_VERSION,
+                "DupsterVersion": VERSION,
                 "NSHighResolutionCapable": True,
                 "LSMinimumSystemVersion": "14.0",
                 "NSHumanReadableCopyright": "© Karim Zouine",

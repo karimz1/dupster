@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-rc.1] - 2026-12-03
+
+Release candidate for testing the desktop app downloads.
+
 ### Added
 - Desktop app preview: `dupster gui [FOLDER]` (install with `pip install "dupster-cli[gui]"`). A guided, beginner friendly window built with PySide6 and Qt Quick that looks the same on every OS, with light and dark mode:
   - Start screen with a drop zone, popular places, recent folders, file type and minimum size options.

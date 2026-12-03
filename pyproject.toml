@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dupster-cli"
-version = "0.1.0"
+version = "0.2.0rc1"
 description = "Modern CLI to find and clean up duplicate files with an interactive TUI"
 readme = "README.md"
 license = {text = "Apache-2.0"}
