@@ -38,3 +38,15 @@ Start-Sleep -Seconds 3
 Get-Process Dupster -ErrorAction SilentlyContinue | Stop-Process -Force
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Dupster'
 if (Test-Path "$dir\Uninstall.exe") { Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait }
+
+# The same installer in German and Chinese: pick the language, show two pages, cancel.
+foreach ($lang in @(@{ Name = 'german'; Keys = '{DOWN}' }, @{ Name = 'chinese'; Keys = '{DOWN}{DOWN}' })) {
+    $script:proc = Start-Process -FilePath (Resolve-Path $Setup).Path -PassThru
+    Start-Sleep -Seconds 4
+    Press $lang.Keys
+    Press '{ENTER}'; Shot "07-$($lang.Name)-welcome"
+    Press '{ENTER}'; Shot "08-$($lang.Name)-who"
+    Press '{ENTER}'; Shot "09-$($lang.Name)-components"
+    Stop-Process -Id $script:proc.Id -Force
+    Start-Sleep -Seconds 1
+}
