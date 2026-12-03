@@ -68,8 +68,8 @@
         <translation>立即检查</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>由 &lt;a href="author"&gt;Karim Zouine&lt;/a&gt; 开发</translation>
+        <source>An independent project by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;, developed in his spare time.</source>
+        <translation>由 &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt; 在业余时间开发的独立项目。</translation>
     </message>
 </context>
 <context>
@@ -80,7 +80,9 @@
     </message>
     <message numerus="yes">
         <source>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</source>
-        <translation><numerusform>第 %1 组，共 %2 组  ·  %Ln 个相同副本  ·  每个 %3</numerusform></translation>
+        <translation>
+            <numerusform>第 %1 组，共 %2 组  ·  %Ln 个相同副本  ·  每个 %3</numerusform>
+        </translation>
     </message>
     <message>
         <source>Dupster computed a SHA-256 fingerprint of every copy. The same fingerprint means the content is identical, byte for byte.
@@ -139,7 +141,9 @@
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
-        <translation><numerusform>将 %Ln 个文件移到%1？</numerusform></translation>
+        <translation>
+            <numerusform>将 %Ln 个文件移到%1？</numerusform>
+        </translation>
     </message>
     <message>
         <source>One copy of every file is always kept, and you can get anything back from the %1 later.</source>
@@ -150,20 +154,16 @@
         <translation>以及另外 %1 个</translation>
     </message>
     <message>
-        <source>Dry run</source>
-        <translation>试运行</translation>
+        <source>Also remove folders left empty</source>
+        <translation>同时删除变空的文件夹</translation>
     </message>
     <message>
-        <source>Only show what would happen. Nothing is moved.</source>
-        <translation>只显示将会发生什么，不移动任何文件。</translation>
+        <source>Folders that hold nothing else afterwards go to the %1 too, never the scanned folder itself.</source>
+        <translation>之后不再包含任何内容的文件夹也会移到%1，但绝不包括所扫描的文件夹本身。</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>取消</translation>
-    </message>
-    <message>
-        <source>Run dry run</source>
-        <translation>开始试运行</translation>
     </message>
     <message>
         <source>Move to %1</source>
@@ -269,22 +269,108 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
-        <translation><numerusform>有 %Ln 个文件无法删除，仍在回收站中。</numerusform></translation>
+        <translation>
+            <numerusform>有 %Ln 个文件无法删除，仍在回收站中。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>a file with this name is already there</source>
+        <translation>该位置已有同名文件</translation>
+    </message>
+    <message>
+        <source>no longer in the %1</source>
+        <translation>已不在%1中</translation>
+    </message>
+    <message>
+        <source>changed in the meantime</source>
+        <translation>已被更改</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) could not be put back.</source>
+        <translation>
+            <numerusform>%Ln 个文件无法恢复。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Dupster removal report</source>
+        <translation>Dupster 删除报告</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>创建时间</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s), %1</source>
+        <translation>
+            <numerusform>%Ln 个文件，%1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>文件</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>大小</translation>
+    </message>
+    <message>
+        <source>Kept copy</source>
+        <translation>保留的副本</translation>
+    </message>
+    <message>
+        <source>SHA-256</source>
+        <translation>SHA-256</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>时间</translation>
+    </message>
+    <message>
+        <source>What happened</source>
+        <translation>操作</translation>
+    </message>
+    <message>
+        <source>Moved to the %1</source>
+        <translation>已移到%1</translation>
+    </message>
+    <message>
+        <source>Deleted for good</source>
+        <translation>已永久删除</translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation>已恢复</translation>
+    </message>
+    <message>
+        <source>Empty folder</source>
+        <translation>空文件夹</translation>
+    </message>
+    <message>
+        <source>Could not save the summary: %1</source>
+        <translation>无法保存摘要：%1</translation>
+    </message>
+    <message>
+        <source>Summary saved to %1</source>
+        <translation>摘要已保存到 %1</translation>
     </message>
 </context>
 <context>
     <name>DonePage</name>
-    <message>
-        <source>Dry run finished, nothing was changed</source>
-        <translation>试运行完成，没有做任何更改</translation>
-    </message>
     <message numerus="yes">
         <source>All done! %Ln copies cleaned up</source>
-        <translation><numerusform>完成！已清理 %Ln 个副本</numerusform></translation>
+        <translation>
+            <numerusform>完成！已清理 %Ln 个副本</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
-        <source>%Ln file(s) (%1) would be moved to the %2. Go back to make it real.</source>
-        <translation><numerusform>将有 %Ln 个文件（%1）移到%2。返回即可正式执行。</numerusform></translation>
+        <source>%Ln file(s) put back</source>
+        <translation>
+            <numerusform>已恢复 %Ln 个文件</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Everything is back where it was. Scan again to review the duplicates.</source>
+        <translation>所有文件都已恢复原位。重新扫描以查看重复项。</translation>
     </message>
     <message>
         <source>One copy of every file is still where it was.</source>
@@ -294,35 +380,67 @@
         <source>Changed your mind? You can restore them from the %1 at any time.</source>
         <translation>改变主意了？随时可以从%1中恢复。</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln empty folder(s) removed</source>
+        <translation>
+            <numerusform>已删除 %Ln 个空文件夹</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 freed. The copies are deleted for good.</source>
         <translation>已释放 %1，这些副本已永久删除。</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) were skipped</source>
-        <translation><numerusform>已跳过 %Ln 个文件</numerusform></translation>
+        <translation>
+            <numerusform>已跳过 %Ln 个文件</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) stayed in the %1: </source>
+        <translation>
+            <numerusform>%Ln 个文件留在了%1中：</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Back to review</source>
-        <translation>返回检查</translation>
+        <source>Putting back…</source>
+        <translation>正在恢复…</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
+    <message>
+        <source>Put the files back from the %1</source>
+        <translation>从%1中恢复这些文件</translation>
+    </message>
+    <message>
+        <source>What was removed</source>
+        <translation>已删除的内容</translation>
+    </message>
+    <message>
+        <source>Scan again</source>
+        <translation>重新扫描</translation>
+    </message>
+    <message>
+        <source>Start a new search</source>
+        <translation>开始新的搜索</translation>
     </message>
     <message>
         <source>Review remaining</source>
         <translation>查看剩余项</translation>
-    </message>
-    <message>
-        <source>Scan another folder</source>
-        <translation>扫描其他文件夹</translation>
     </message>
 </context>
 <context>
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>
-        <translation><numerusform>永久删除 %Ln 个文件？</numerusform></translation>
+        <translation>
+            <numerusform>永久删除 %Ln 个文件？</numerusform>
+        </translation>
     </message>
     <message>
-        <source>This frees up %1 right away. This can't be undone.</source>
+        <source>This frees up %1 right away. This can&apos;t be undone.</source>
         <translation>这会立即释放 %1，且无法撤销。</translation>
     </message>
     <message>
@@ -349,7 +467,9 @@
     <name>ListResults</name>
     <message numerus="yes">
         <source>%Ln identical copies  ·  %1 each</source>
-        <translation><numerusform>%Ln 个相同副本  ·  每个 %1</numerusform></translation>
+        <translation>
+            <numerusform>%Ln 个相同副本  ·  每个 %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>Save %1</source>
@@ -395,8 +515,44 @@
         <translation>完成</translation>
     </message>
     <message>
+        <source>Back to the folder and filters</source>
+        <translation>返回文件夹和筛选条件</translation>
+    </message>
+    <message>
+        <source>Start the scan</source>
+        <translation>开始扫描</translation>
+    </message>
+    <message>
+        <source>Scan this folder again</source>
+        <translation>重新扫描此文件夹</translation>
+    </message>
+    <message>
+        <source>Back to the results</source>
+        <translation>返回结果</translation>
+    </message>
+    <message>
+        <source>Back to the summary</source>
+        <translation>返回摘要</translation>
+    </message>
+    <message>
         <source>Duplicate File Finder · v%1</source>
         <translation>重复文件查找器 · v%1</translation>
+    </message>
+    <message>
+        <source>Steps</source>
+        <translation>步骤</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2: %3</source>
+        <translation>第 %1 步，共 %2 步：%3</translation>
+    </message>
+    <message>
+        <source>Current step</source>
+        <translation>当前步骤</translation>
+    </message>
+    <message>
+        <source>Not available yet</source>
+        <translation>暂不可用</translation>
     </message>
     <message>
         <source>Support</source>
@@ -429,10 +585,6 @@
     <message>
         <source>Dark</source>
         <translation>深色</translation>
-    </message>
-    <message>
-        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>由 &lt;a href="author"&gt;Karim Zouine&lt;/a&gt; 开发</translation>
     </message>
 </context>
 <context>
@@ -480,6 +632,92 @@
     <message>
         <source>Select a file to preview it</source>
         <translation>选择文件以预览</translation>
+    </message>
+</context>
+<context>
+    <name>RemovalSummaryDialog</name>
+    <message>
+        <source>Deleted for good</source>
+        <translation>已永久删除</translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation>已恢复</translation>
+    </message>
+    <message>
+        <source>In the %1</source>
+        <translation>在%1中</translation>
+    </message>
+    <message>
+        <source>Empty folder</source>
+        <translation>空文件夹</translation>
+    </message>
+    <message>
+        <source>Save the summary</source>
+        <translation>保存摘要</translation>
+    </message>
+    <message>
+        <source>JSON file (*.json)</source>
+        <translation>JSON 文件 (*.json)</translation>
+    </message>
+    <message>
+        <source>Text file (*.txt)</source>
+        <translation>文本文件 (*.txt)</translation>
+    </message>
+    <message>
+        <source>Web page (*.html)</source>
+        <translation>网页 (*.html)</translation>
+    </message>
+    <message>
+        <source>What was removed</source>
+        <translation>已删除的内容</translation>
+    </message>
+    <message>
+        <source>Every removed copy, the copy that was kept, and the SHA-256 fingerprint they share.</source>
+        <translation>每个已删除的副本、保留的副本，以及它们共同的 SHA-256 指纹。</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Kept: %1</source>
+        <translation>保留：%1</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>另存为</translation>
+    </message>
+    <message>
+        <source>Web page</source>
+        <translation>网页</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文本</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>完成</translation>
+    </message>
+</context>
+<context>
+    <name>RescanDialog</name>
+    <message>
+        <source>Start a new scan?</source>
+        <translation>开始新的扫描？</translation>
+    </message>
+    <message>
+        <source>You picked files by hand. A new scan starts the review over, so that selection is lost. Nothing is moved or deleted.</source>
+        <translation>你手动选择了文件。新的扫描会重新开始检查，当前选择将丢失。不会移动或删除任何文件。</translation>
+    </message>
+    <message>
+        <source>Keep reviewing</source>
+        <translation>继续检查</translation>
+    </message>
+    <message>
+        <source>Scan again</source>
+        <translation>重新扫描</translation>
     </message>
 </context>
 <context>
@@ -537,6 +775,22 @@
         <translation>自定义选择</translation>
     </message>
     <message>
+        <source>Documents</source>
+        <translation>文档</translation>
+    </message>
+    <message>
+        <source>All file types</source>
+        <translation>所有文件类型</translation>
+    </message>
+    <message>
+        <source>Files from %1</source>
+        <translation>%1 及以上的文件</translation>
+    </message>
+    <message>
+        <source>Files of any size</source>
+        <translation>任意大小的文件</translation>
+    </message>
+    <message>
         <source>Most space first</source>
         <translation>占用空间最多优先</translation>
     </message>
@@ -550,7 +804,9 @@
     </message>
     <message numerus="yes">
         <source>We found %Ln file(s) with duplicates</source>
-        <translation><numerusform>发现 %Ln 个文件有重复</numerusform></translation>
+        <translation>
+            <numerusform>发现 %Ln 个文件有重复</numerusform>
+        </translation>
     </message>
     <message>
         <source>No duplicates found</source>
@@ -558,15 +814,13 @@
     </message>
     <message numerus="yes">
         <source>In %1  ·  %Ln file(s) checked in %2</source>
-        <translation><numerusform>位于 %1  ·  用时 %2 检查了 %Ln 个文件</numerusform></translation>
+        <translation>
+            <numerusform>位于 %1  ·  用时 %2 检查了 %Ln 个文件</numerusform>
+        </translation>
     </message>
     <message>
         <source>Scan again</source>
         <translation>重新扫描</translation>
-    </message>
-    <message>
-        <source>New scan</source>
-        <translation>新扫描</translation>
     </message>
     <message>
         <source>Files with copies</source>
@@ -598,7 +852,9 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s)</source>
-        <translation><numerusform>%Ln 个文件</numerusform></translation>
+        <translation>
+            <numerusform>%Ln 个文件</numerusform>
+        </translation>
     </message>
     <message>
         <source>Search names and folders</source>
@@ -619,6 +875,34 @@
     <message>
         <source>Music</source>
         <translation>音乐</translation>
+    </message>
+    <message>
+        <source>Start a new search</source>
+        <translation>开始新的搜索</translation>
+    </message>
+    <message>
+        <source>Filters of this scan</source>
+        <translation>本次扫描的筛选条件</translation>
+    </message>
+    <message>
+        <source>Scanned with</source>
+        <translation>扫描条件</translation>
+    </message>
+    <message>
+        <source>Folder: %1</source>
+        <translation>文件夹：%1</translation>
+    </message>
+    <message>
+        <source>Hidden files skipped</source>
+        <translation>已跳过隐藏文件</translation>
+    </message>
+    <message>
+        <source>Hidden files included</source>
+        <translation>包含隐藏文件</translation>
+    </message>
+    <message>
+        <source>Change filters</source>
+        <translation>更改筛选条件</translation>
     </message>
     <message>
         <source>Docs</source>
@@ -654,7 +938,9 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) selected  ·  %1 will be freed</source>
-        <translation><numerusform>已选择 %Ln 个文件  ·  将释放 %1</numerusform></translation>
+        <translation>
+            <numerusform>已选择 %Ln 个文件  ·  将释放 %1</numerusform>
+        </translation>
     </message>
     <message>
         <source>No files selected</source>
@@ -671,6 +957,68 @@
     <message>
         <source>Move to %1</source>
         <translation>移到%1</translation>
+    </message>
+</context>
+<context>
+    <name>ScanOptions</name>
+    <message>
+        <source>Everything</source>
+        <translation>全部</translation>
+    </message>
+    <message>
+        <source>Photos</source>
+        <translation>照片</translation>
+    </message>
+    <message>
+        <source>Videos</source>
+        <translation>视频</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>音乐</translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation>文档</translation>
+    </message>
+    <message>
+        <source>What should Dupster look for?</source>
+        <translation>Dupster 要查找什么？</translation>
+    </message>
+    <message>
+        <source>Skip files smaller than</source>
+        <translation>跳过小于以下大小的文件</translation>
+    </message>
+    <message>
+        <source>Any size</source>
+        <translation>任意大小</translation>
+    </message>
+    <message>
+        <source>Skip hidden files and app data</source>
+        <translation>跳过隐藏文件和应用数据</translation>
+    </message>
+    <message>
+        <source>Recommended</source>
+        <translation>推荐</translation>
+    </message>
+</context>
+<context>
+    <name>ScanOptionsDialog</name>
+    <message>
+        <source>Change filters</source>
+        <translation>更改筛选条件</translation>
+    </message>
+    <message>
+        <source>Dupster scans %1 again with these settings.</source>
+        <translation>Dupster 将使用这些设置重新扫描 %1。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Scan with these filters</source>
+        <translation>使用这些筛选条件扫描</translation>
     </message>
 </context>
 <context>
@@ -705,7 +1053,9 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) in this folder</source>
-        <translation><numerusform>此文件夹中有 %Ln 个文件</numerusform></translation>
+        <translation>
+            <numerusform>此文件夹中有 %Ln 个文件</numerusform>
+        </translation>
     </message>
     <message>
         <source>Compare contents</source>
@@ -803,48 +1153,20 @@
         <translation>从列表中移除</translation>
     </message>
     <message>
-        <source>What should Dupster look for?</source>
-        <translation>要让 Dupster 查找什么？</translation>
+        <source>Back to results</source>
+        <translation>返回结果</translation>
     </message>
     <message>
-        <source>Everything</source>
-        <translation>全部</translation>
-    </message>
-    <message>
-        <source>Photos</source>
-        <translation>照片</translation>
-    </message>
-    <message>
-        <source>Videos</source>
-        <translation>视频</translation>
-    </message>
-    <message>
-        <source>Music</source>
-        <translation>音乐</translation>
-    </message>
-    <message>
-        <source>Documents</source>
-        <translation>文档</translation>
-    </message>
-    <message>
-        <source>Skip files smaller than</source>
-        <translation>跳过小于以下大小的文件</translation>
-    </message>
-    <message>
-        <source>Any size</source>
-        <translation>不限大小</translation>
-    </message>
-    <message>
-        <source>Skip hidden files and app data</source>
-        <translation>跳过隐藏文件和应用数据</translation>
-    </message>
-    <message>
-        <source>Recommended</source>
-        <translation>推荐</translation>
+        <source>Choose a folder first</source>
+        <translation>请先选择一个文件夹</translation>
     </message>
     <message>
         <source>Safe by design</source>
         <translation>安全设计</translation>
+    </message>
+    <message>
+        <source>Ready to scan %1</source>
+        <translation>准备扫描 %1</translation>
     </message>
     <message>
         <source>Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the %1.</source>
@@ -946,7 +1268,7 @@
         <translation>当前版本 %1。</translation>
     </message>
     <message>
-        <source>What's new</source>
+        <source>What&apos;s new</source>
         <translation>新功能</translation>
     </message>
     <message>

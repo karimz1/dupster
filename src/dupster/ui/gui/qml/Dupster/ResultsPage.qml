@@ -22,6 +22,41 @@ Item {
         default: return qsTr("Custom selection")
         }
     }
+    function kindLabel(kind) {
+        switch (kind) {
+        case "image": return qsTr("Photos")
+        case "video": return qsTr("Videos")
+        case "audio": return qsTr("Music")
+        case "document": return qsTr("Documents")
+        }
+        return qsTr("All file types")
+    }
+    function kindIcon(kind) {
+        switch (kind) {
+        case "image": return "image"
+        case "video": return "film"
+        case "audio": return "music"
+        case "document": return "file-text"
+        }
+        return "files"
+    }
+    function sizeLabel(index) {
+        var sizes = ["", "100 KB", "1 MB", "10 MB"]
+        return index > 0 ? qsTr("Files from %1").arg(sizes[index]) : qsTr("Files of any size")
+    }
+    function applyFilters(kind, minSizeIndex, skipHidden) {
+        if (backend.selectionEdited)
+            rescanConfirm.ask(function() { backend.rescanWith(kind, minSizeIndex, skipHidden) })
+        else
+            backend.rescanWith(kind, minSizeIndex, skipHidden)
+    }
+    ScanOptionsDialog {
+        id: filtersDialog
+        objectName: "scanOptionsDialog"
+        onApplyRequested: (kind, minSizeIndex, skipHidden) => page.applyFilters(kind, minSizeIndex, skipHidden)
+    }
+    RescanDialog { id: rescanConfirm; objectName: "resultsRescanConfirm" }
+
     readonly property var sortItems: [
         { value: "size", label: qsTr("Most space first"), icon: "hard-drive" },
         { value: "count", label: qsTr("Most copies first"), icon: "layers" },
@@ -59,7 +94,7 @@ Item {
                     color: Theme.text
                 }
                 Text {
-                    text: qsTr("In %1  ·  %Ln file(s) checked in %2", "", backend.filesScanned).arg(backend.folderDisplay).arg(backend.scanDurationText)
+                    text: qsTr("In %1  ·  %Ln file(s) checked in %2", "", backend.filesScanned).arg(backend.appliedSetup.folderDisplay || backend.folderDisplay).arg(backend.scanDurationText)
                     font.family: Theme.font; font.pixelSize: Theme.textBase
                     color: Theme.textMuted
                     elide: Text.ElideMiddle
@@ -68,15 +103,66 @@ Item {
             }
             AppButton {
                 variant: "secondary"
+                objectName: "scanAgainButton"
                 text: qsTr("Scan again")
                 iconName: "rotate-ccw"
-                onClicked: backend.startScan()
+                onClicked: backend.selectionEdited ? rescanConfirm.ask(function() { backend.startScan() }) : backend.startScan()
             }
             AppButton {
                 variant: "secondary"
-                text: qsTr("New scan")
+                text: qsTr("Start a new search")
                 iconName: "folder-search"
                 onClicked: backend.newScan()
+            }
+        }
+
+        // ------------------------------------------- filters of this scan
+        Flow {
+            id: filterSummary
+            objectName: "filterSummary"
+            Layout.fillWidth: true
+            spacing: 8
+            Accessible.role: Accessible.Grouping
+            Accessible.name: qsTr("Filters of this scan")
+            Text {
+                height: 34
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Scanned with")
+                font.family: Theme.font; font.pixelSize: Theme.textMd
+                color: Theme.textMuted
+            }
+            Chip {
+                objectName: "filterChip_folder"
+                iconName: "folder"
+                label: backend.appliedSetup.folderName || ""
+                Accessible.name: qsTr("Folder: %1").arg(backend.appliedSetup.folderDisplay || "")
+                onClicked: backend.goToStep("start")
+            }
+            Chip {
+                objectName: "filterChip_kind"
+                iconName: page.kindIcon(backend.appliedSetup.kind)
+                label: page.kindLabel(backend.appliedSetup.kind)
+                onClicked: filtersDialog.open()
+            }
+            Chip {
+                objectName: "filterChip_size"
+                iconName: "hard-drive"
+                label: page.sizeLabel(backend.appliedSetup.minSizeIndex || 0)
+                onClicked: filtersDialog.open()
+            }
+            Chip {
+                objectName: "filterChip_hidden"
+                iconName: backend.appliedSetup.skipHidden ? "eye-off" : "eye"
+                label: backend.appliedSetup.skipHidden ? qsTr("Hidden files skipped") : qsTr("Hidden files included")
+                onClicked: filtersDialog.open()
+            }
+            AppButton {
+                objectName: "changeFiltersButton"
+                variant: "soft"
+                implicitHeight: 34
+                iconName: "sliders-horizontal"
+                text: qsTr("Change filters")
+                onClicked: filtersDialog.open()
             }
         }
 

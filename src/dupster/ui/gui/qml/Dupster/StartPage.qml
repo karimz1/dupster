@@ -8,6 +8,10 @@ Item {
     id: page
     readonly property bool hasFolder: backend.folder !== ""
     readonly property bool narrow: width < 960
+    // Short windows (1280x800, 1024x768 and below) get tighter spacing so the
+    // main path fits without scrolling.
+    readonly property bool compact: height < 760
+    readonly property bool tiny: height < 560
 
     FolderDialog {
         id: folderDialog
@@ -19,24 +23,27 @@ Item {
     Flickable {
         id: scroller
         objectName: "startScroller"
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: actionBar.top
         contentWidth: width
-        contentHeight: Math.max(height, column.implicitHeight + 56)
+        contentHeight: Math.max(height, column.implicitHeight + (page.compact ? 28 : 56))
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        ScrollBar.vertical: AppScrollBar { objectName: "startScrollBar" }
 
     ColumnLayout {
         id: column
         width: Math.min(1120, page.width - (page.narrow ? 32 : 96))
         x: (page.width - width) / 2
-        y: Math.max(page.narrow ? 16 : 28, (scroller.height - implicitHeight) / 2 - 10)
+        y: Math.max(page.compact || page.narrow ? 14 : 28, (scroller.height - implicitHeight) / 2 - 10)
         spacing: 0
 
         Text {
             objectName: "startTitle"
             text: qsTr("Find duplicate files, free up space")
-            font.family: Theme.font; font.pixelSize: page.narrow ? Theme.text2xl : Theme.text3xl; font.weight: Font.Bold
+            font.family: Theme.font; font.pixelSize: page.narrow || page.compact ? Theme.text2xl : Theme.text3xl; font.weight: Font.Bold
             font.letterSpacing: -0.6
             color: Theme.text
             wrapMode: Text.WordWrap
@@ -51,16 +58,19 @@ Item {
             wrapMode: Text.WordWrap
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            Layout.maximumWidth: 640
-            Layout.topMargin: 10
+            Layout.maximumWidth: page.compact ? 900 : 640
+            Layout.topMargin: page.compact ? 4 : 10
+            visible: !page.tiny
         }
 
         // ---------------------------------------------------------- drop zone
         Card {
             id: drop
             Layout.fillWidth: true
-            Layout.topMargin: 26
-            Layout.preferredHeight: Math.max(200, emptyState.implicitHeight + 44)
+            Layout.topMargin: page.compact ? 14 : 26
+            Layout.preferredHeight: page.hasFolder
+                ? (page.compact ? 128 : 172)
+                : Math.max(page.compact ? 170 : 200, emptyState.implicitHeight + (page.compact ? 24 : 44))
             elevated: true
             shadowStrength: 0.6
             color: dropArea.containsDrag ? Theme.accentSoft : Theme.surface
@@ -140,12 +150,12 @@ Item {
             // Folder chosen
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: page.narrow ? 26 : 44
+                anchors.margins: page.narrow || page.compact ? 24 : 44
                 spacing: page.narrow ? 14 : 22
                 visible: page.hasFolder
                 Rectangle {
                     visible: !page.narrow || page.width > 640
-                    width: 84; height: 84; radius: 24
+                    width: page.compact ? 64 : 84; height: width; radius: page.compact ? 18 : 24
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: "#38BDF8" }
@@ -184,13 +194,21 @@ Item {
                     iconName: "folder-open"
                     onClicked: folderDialog.open()
                 }
+                AppButton {
+                    objectName: "readyStartButton"
+                    visible: page.width > 700
+                    large: true
+                    text: qsTr("Start scan")
+                    trailingIcon: "chevron-right"
+                    onClicked: backend.startScan()
+                }
             }
         }
 
         // ---------------------------------------------------- places + options
         GridLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 20
+            Layout.topMargin: page.compact ? 14 : 20
             columns: page.narrow ? 1 : 2
             columnSpacing: 20
             rowSpacing: 16
@@ -198,11 +216,11 @@ Item {
             Card {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 11
-                Layout.preferredHeight: 316
+                Layout.preferredHeight: page.compact ? 268 : 316
                 shadowStrength: 0.5
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 22
+                    anchors.margins: page.compact ? 18 : 22
                     spacing: 12
                     Text {
                         text: qsTr("Popular places")
@@ -260,11 +278,7 @@ Item {
                         spacing: 2
                         boundsBehavior: Flickable.StopAtBounds
                         model: backend.recentFolders
-                        ScrollBar.vertical: ScrollBar {
-                            objectName: "recentScrollBar"
-                            policy: recentList.contentHeight > recentList.height + 1
-                                    ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
-                        }
+                        ScrollBar.vertical: AppScrollBar { objectName: "recentScrollBar" }
                         delegate: Rectangle {
                             id: recentRow
                             required property var modelData
@@ -330,147 +344,87 @@ Item {
             Card {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 9
-                Layout.preferredHeight: page.narrow ? implicitOptions.implicitHeight + 44 : 316
+                Layout.preferredHeight: page.narrow ? implicitOptions.implicitHeight + 44 : (page.compact ? 268 : 316)
                 shadowStrength: 0.5
-                ColumnLayout {
+                ScanOptions {
                     id: implicitOptions
+                    objectName: "startOptions"
                     anchors.fill: parent
-                    anchors.margins: 22
-                    spacing: 12
-                    Text {
-                        text: qsTr("What should Dupster look for?")
-                        font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                        color: Theme.text
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Repeater {
-                            model: [
-                                { value: "all", label: qsTr("Everything"), icon: "files", kind: "other" },
-                                { value: "image", label: qsTr("Photos"), icon: "image", kind: "image" },
-                                { value: "video", label: qsTr("Videos"), icon: "film", kind: "video" },
-                                { value: "audio", label: qsTr("Music"), icon: "music", kind: "audio" },
-                                { value: "document", label: qsTr("Documents"), icon: "file-text", kind: "document" }
-                            ]
-                            delegate: Rectangle {
-                                id: tile
-                                required property var modelData
-                                readonly property bool selected: backend.scanKind === modelData.value
-                                Layout.fillWidth: true
-                                implicitHeight: 76
-                                radius: 14
-                                color: selected ? Theme.accentSoft : (tileMa.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
-                                border.width: selected ? 2 : 1
-                                border.color: selected ? Theme.accent : Theme.border
-                                Behavior on color { ColorAnimation { duration: Theme.fast } }
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 7
-                                    Icon {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        name: tile.modelData.icon
-                                        size: 22
-                                        color: tile.selected ? Theme.accent : Theme.kindColor(tile.modelData.kind)
-                                    }
-                                    Text {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: tile.modelData.label
-                                        font.family: Theme.font; font.pixelSize: Theme.textMd
-                                        font.weight: tile.selected ? Font.DemiBold : Font.Medium
-                                        color: Theme.text
-                                    }
-                                }
-                                MouseArea {
-                                    id: tileMa
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: backend.setScanKind(tile.modelData.value)
-                                }
-                            }
-                        }
-                    }
-                    Text {
-                        text: qsTr("Skip files smaller than")
-                        font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                        color: Theme.text
-                        Layout.topMargin: 6
-                    }
-                    Segmented {
-                        compact: true
-                        value: String(backend.minSizeIndex)
-                        model: [
-                            { value: "0", label: qsTr("Any size") },
-                            { value: "1", label: "100 KB" },
-                            { value: "2", label: "1 MB" },
-                            { value: "3", label: "10 MB" }
-                        ]
-                        onActivated: (v) => backend.setMinSizeIndex(parseInt(v))
-                    }
-                    RowLayout {
-                        Layout.topMargin: 6
-                        spacing: 10
-                        CheckDot {
-                            checked: backend.skipHidden
-                            tone: Theme.accent
-                            onToggled: backend.setSkipHidden(!backend.skipHidden)
-                        }
-                        Text {
-                            text: qsTr("Skip hidden files and app data")
-                            font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.Medium
-                            color: Theme.text
-                        }
-                        Badge { text: qsTr("Recommended"); tone: Theme.success }
-                    }
-                    Item { Layout.fillHeight: true }
-                }
-            }
-        }
-
-        // ------------------------------------------------------------ footer
-        Card {
-            Layout.fillWidth: true
-            Layout.topMargin: 20
-            Layout.preferredHeight: Math.max(80, footerRow.implicitHeight + 28)
-            shadowStrength: 0.5
-            RowLayout {
-                id: footerRow
-                anchors.fill: parent
-                anchors.leftMargin: 22
-                anchors.rightMargin: 16
-                spacing: 14
-                Rectangle {
-                    width: 40; height: 40; radius: 12
-                    color: Theme.successSoft
-                    Icon { anchors.centerIn: parent; name: "shield-check"; size: 20; color: Theme.success }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Text {
-                        text: qsTr("Safe by design")
-                        font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                        color: Theme.text
-                    }
-                    Text {
-                        text: qsTr("Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the %1.").arg(backend.trashName)
-                        font.family: Theme.font; font.pixelSize: Theme.textMd
-                        color: Theme.textMuted
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                }
-                AppButton {
-                    objectName: "startScanButton"
-                    large: true
-                    text: qsTr("Start scan")
-                    trailingIcon: "chevron-right"
-                    enabled: page.hasFolder
-                    onClicked: backend.startScan()
+                    anchors.margins: page.compact ? 18 : 22
+                    compact: page.compact
+                    kind: backend.scanKind
+                    minSizeIndex: backend.minSizeIndex
+                    skipHidden: backend.skipHidden
+                    onKindPicked: (k) => backend.setScanKind(k)
+                    onMinSizePicked: (i) => backend.setMinSizeIndex(i)
+                    onSkipHiddenPicked: (v) => backend.setSkipHidden(v)
                 }
             }
         }
     }
+    }
+
+    // ------------------------------------------------------- sticky action bar
+    // Always in view, so the next step never hides below the fold.
+    Rectangle {
+        id: actionBar
+        objectName: "startActionBar"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: actionRow.implicitHeight + (page.compact ? 20 : 28)
+        color: Theme.dark ? Qt.rgba(0.07, 0.09, 0.13, 0.92) : Qt.rgba(1, 1, 1, 0.9)
+        Rectangle { width: parent.width; height: 1; color: Theme.border }
+        RowLayout {
+            id: actionRow
+            width: column.width
+            x: column.x
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 14
+            Rectangle {
+                visible: !page.narrow
+                width: 40; height: 40; radius: 12
+                color: Theme.successSoft
+                Icon { anchors.centerIn: parent; name: "shield-check"; size: 20; color: Theme.success }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    objectName: "actionBarTitle"
+                    Layout.fillWidth: true
+                    text: page.hasFolder ? qsTr("Ready to scan %1").arg(backend.folderName) : qsTr("Safe by design")
+                    font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                    color: Theme.text
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: qsTr("Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the %1.").arg(backend.trashName)
+                    font.family: Theme.font; font.pixelSize: Theme.textMd
+                    color: Theme.textMuted
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+            }
+            AppButton {
+                objectName: "backToResultsButton"
+                visible: backend.resultsCurrent
+                variant: "secondary"
+                text: qsTr("Back to results")
+                iconName: "list"
+                onClicked: backend.goToStep("results")
+            }
+            AppButton {
+                objectName: "startScanButton"
+                large: true
+                text: qsTr("Start scan")
+                trailingIcon: "chevron-right"
+                enabled: page.hasFolder
+                onClicked: backend.startScan()
+                Accessible.description: page.hasFolder ? backend.folderDisplay : qsTr("Choose a folder first")
+            }
+        }
     }
 }

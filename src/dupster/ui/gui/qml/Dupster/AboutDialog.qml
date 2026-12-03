@@ -157,15 +157,19 @@ Popup {
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 48
+            implicitHeight: Math.max(48, authorText.implicitHeight + 24)
             color: Theme.surfaceAlt
             radius: Theme.radiusXl
             Rectangle { width: parent.width; height: Theme.radiusXl; color: parent.color }
             Rectangle { width: parent.width; height: 1; color: Theme.border }
             Text {
+                id: authorText
                 objectName: "aboutAuthorLink"
                 anchors.centerIn: parent
-                text: qsTr("A tool by <a href=\"author\">Karim Zouine</a>")
+                width: parent.width - 40
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: qsTr("An independent project by <a href=\"author\">Karim Zouine</a>, developed in his spare time.")
                 textFormat: Text.StyledText
                 linkColor: Theme.accent
                 font.family: Theme.font; font.pixelSize: Theme.textMd

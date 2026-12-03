@@ -68,8 +68,8 @@
         <translation>Check now</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</translation>
+        <source>An independent project by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;, developed in his spare time.</source>
+        <translation>An independent project by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;, developed in his spare time.</translation>
     </message>
 </context>
 <context>
@@ -80,7 +80,10 @@
     </message>
     <message numerus="yes">
         <source>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</source>
-        <translation><numerusform>Group %1 of %2  ·  %Ln identical copy  ·  %3 each</numerusform><numerusform>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</numerusform></translation>
+        <translation>
+            <numerusform>Group %1 of %2  ·  %Ln identical copy  ·  %3 each</numerusform>
+            <numerusform>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</numerusform>
+        </translation>
     </message>
     <message>
         <source>Dupster computed a SHA-256 fingerprint of every copy. The same fingerprint means the content is identical, byte for byte.
@@ -139,7 +142,10 @@
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
-        <translation><numerusform>Move %Ln file to the %1?</numerusform><numerusform>Move %Ln files to the %1?</numerusform></translation>
+        <translation>
+            <numerusform>Move %Ln file to the %1?</numerusform>
+            <numerusform>Move %Ln files to the %1?</numerusform>
+        </translation>
     </message>
     <message>
         <source>One copy of every file is always kept, and you can get anything back from the %1 later.</source>
@@ -150,20 +156,16 @@
         <translation>and %1 more</translation>
     </message>
     <message>
-        <source>Dry run</source>
-        <translation>Dry run</translation>
+        <source>Also remove folders left empty</source>
+        <translation>Also remove folders left empty</translation>
     </message>
     <message>
-        <source>Only show what would happen. Nothing is moved.</source>
-        <translation>Only show what would happen. Nothing is moved.</translation>
+        <source>Folders that hold nothing else afterwards go to the %1 too, never the scanned folder itself.</source>
+        <translation>Folders that hold nothing else afterwards go to the %1 too, never the scanned folder itself.</translation>
     </message>
     <message>
         <source>Cancel</source>
         <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>Run dry run</source>
-        <translation>Run dry run</translation>
     </message>
     <message>
         <source>Move to %1</source>
@@ -269,22 +271,113 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
-        <translation><numerusform>%Ln file could not be deleted and is still in the Trash.</numerusform><numerusform>%Ln files could not be deleted and are still in the Trash.</numerusform></translation>
+        <translation>
+            <numerusform>%Ln file could not be deleted and is still in the Trash.</numerusform>
+            <numerusform>%Ln files could not be deleted and are still in the Trash.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>a file with this name is already there</source>
+        <translation>a file with this name is already there</translation>
+    </message>
+    <message>
+        <source>no longer in the %1</source>
+        <translation>no longer in the %1</translation>
+    </message>
+    <message>
+        <source>changed in the meantime</source>
+        <translation>changed in the meantime</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) could not be put back.</source>
+        <translation>
+            <numerusform>%Ln file could not be put back.</numerusform>
+            <numerusform>%Ln files could not be put back.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Dupster removal report</source>
+        <translation>Dupster removal report</translation>
+    </message>
+    <message>
+        <source>Created</source>
+        <translation>Created</translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s), %1</source>
+        <translation>
+            <numerusform>%Ln file, %1</numerusform>
+            <numerusform>%Ln files, %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>File</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Kept copy</source>
+        <translation>Kept copy</translation>
+    </message>
+    <message>
+        <source>SHA-256</source>
+        <translation>SHA-256</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Time</translation>
+    </message>
+    <message>
+        <source>What happened</source>
+        <translation>What happened</translation>
+    </message>
+    <message>
+        <source>Moved to the %1</source>
+        <translation>Moved to the %1</translation>
+    </message>
+    <message>
+        <source>Deleted for good</source>
+        <translation>Deleted for good</translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation>Put back</translation>
+    </message>
+    <message>
+        <source>Empty folder</source>
+        <translation>Empty folder</translation>
+    </message>
+    <message>
+        <source>Could not save the summary: %1</source>
+        <translation>Could not save the summary: %1</translation>
+    </message>
+    <message>
+        <source>Summary saved to %1</source>
+        <translation>Summary saved to %1</translation>
     </message>
 </context>
 <context>
     <name>DonePage</name>
-    <message>
-        <source>Dry run finished, nothing was changed</source>
-        <translation>Dry run finished, nothing was changed</translation>
-    </message>
     <message numerus="yes">
         <source>All done! %Ln copies cleaned up</source>
-        <translation><numerusform>All done! %Ln copy cleaned up</numerusform><numerusform>All done! %Ln copies cleaned up</numerusform></translation>
+        <translation>
+            <numerusform>All done! %Ln copy cleaned up</numerusform>
+            <numerusform>All done! %Ln copies cleaned up</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
-        <source>%Ln file(s) (%1) would be moved to the %2. Go back to make it real.</source>
-        <translation><numerusform>%Ln file (%1) would be moved to the %2. Go back to make it real.</numerusform><numerusform>%Ln files (%1) would be moved to the %2. Go back to make it real.</numerusform></translation>
+        <source>%Ln file(s) put back</source>
+        <translation>
+            <numerusform>%Ln file put back</numerusform>
+            <numerusform>%Ln files put back</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Everything is back where it was. Scan again to review the duplicates.</source>
+        <translation>Everything is back where it was. Scan again to review the duplicates.</translation>
     </message>
     <message>
         <source>One copy of every file is still where it was.</source>
@@ -294,36 +387,72 @@
         <source>Changed your mind? You can restore them from the %1 at any time.</source>
         <translation>Changed your mind? You can restore them from the %1 at any time.</translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln empty folder(s) removed</source>
+        <translation>
+            <numerusform>%Ln empty folder removed</numerusform>
+            <numerusform>%Ln empty folders removed</numerusform>
+        </translation>
+    </message>
     <message>
         <source>%1 freed. The copies are deleted for good.</source>
         <translation>%1 freed. The copies are deleted for good.</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) were skipped</source>
-        <translation><numerusform>%Ln file was skipped</numerusform><numerusform>%Ln files were skipped</numerusform></translation>
+        <translation>
+            <numerusform>%Ln file was skipped</numerusform>
+            <numerusform>%Ln files were skipped</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln file(s) stayed in the %1: </source>
+        <translation>
+            <numerusform>%Ln file stayed in the %1: </numerusform>
+            <numerusform>%Ln files stayed in the %1: </numerusform>
+        </translation>
     </message>
     <message>
-        <source>Back to review</source>
-        <translation>Back to review</translation>
+        <source>Putting back…</source>
+        <translation>Putting back…</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Put the files back from the %1</source>
+        <translation>Put the files back from the %1</translation>
+    </message>
+    <message>
+        <source>What was removed</source>
+        <translation>What was removed</translation>
+    </message>
+    <message>
+        <source>Scan again</source>
+        <translation>Scan again</translation>
+    </message>
+    <message>
+        <source>Start a new search</source>
+        <translation>Start a new search</translation>
     </message>
     <message>
         <source>Review remaining</source>
         <translation>Review remaining</translation>
-    </message>
-    <message>
-        <source>Scan another folder</source>
-        <translation>Scan another folder</translation>
     </message>
 </context>
 <context>
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>
-        <translation><numerusform>Delete %Ln file for good?</numerusform><numerusform>Delete %Ln files for good?</numerusform></translation>
+        <translation>
+            <numerusform>Delete %Ln file for good?</numerusform>
+            <numerusform>Delete %Ln files for good?</numerusform>
+        </translation>
     </message>
     <message>
-        <source>This frees up %1 right away. This can't be undone.</source>
-        <translation>This frees up %1 right away. This can't be undone.</translation>
+        <source>This frees up %1 right away. This can&apos;t be undone.</source>
+        <translation>This frees up %1 right away. This can&apos;t be undone.</translation>
     </message>
     <message>
         <source>Only the copies Dupster just moved to the %1 are deleted. Everything else in your %1 stays where it is, and you keep one copy of every file.</source>
@@ -349,7 +478,10 @@
     <name>ListResults</name>
     <message numerus="yes">
         <source>%Ln identical copies  ·  %1 each</source>
-        <translation><numerusform>%Ln identical copy  ·  %1</numerusform><numerusform>%Ln identical copies  ·  %1 each</numerusform></translation>
+        <translation>
+            <numerusform>%Ln identical copy  ·  %1</numerusform>
+            <numerusform>%Ln identical copies  ·  %1 each</numerusform>
+        </translation>
     </message>
     <message>
         <source>Save %1</source>
@@ -395,8 +527,44 @@
         <translation>Done</translation>
     </message>
     <message>
+        <source>Back to the folder and filters</source>
+        <translation>Back to the folder and filters</translation>
+    </message>
+    <message>
+        <source>Start the scan</source>
+        <translation>Start the scan</translation>
+    </message>
+    <message>
+        <source>Scan this folder again</source>
+        <translation>Scan this folder again</translation>
+    </message>
+    <message>
+        <source>Back to the results</source>
+        <translation>Back to the results</translation>
+    </message>
+    <message>
+        <source>Back to the summary</source>
+        <translation>Back to the summary</translation>
+    </message>
+    <message>
         <source>Duplicate File Finder · v%1</source>
         <translation>Duplicate File Finder · v%1</translation>
+    </message>
+    <message>
+        <source>Steps</source>
+        <translation>Steps</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2: %3</source>
+        <translation>Step %1 of %2: %3</translation>
+    </message>
+    <message>
+        <source>Current step</source>
+        <translation>Current step</translation>
+    </message>
+    <message>
+        <source>Not available yet</source>
+        <translation>Not available yet</translation>
     </message>
     <message>
         <source>Support</source>
@@ -429,10 +597,6 @@
     <message>
         <source>Dark</source>
         <translation>Dark</translation>
-    </message>
-    <message>
-        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -480,6 +644,92 @@
     <message>
         <source>Select a file to preview it</source>
         <translation>Select a file to preview it</translation>
+    </message>
+</context>
+<context>
+    <name>RemovalSummaryDialog</name>
+    <message>
+        <source>Deleted for good</source>
+        <translation>Deleted for good</translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation>Put back</translation>
+    </message>
+    <message>
+        <source>In the %1</source>
+        <translation>In the %1</translation>
+    </message>
+    <message>
+        <source>Empty folder</source>
+        <translation>Empty folder</translation>
+    </message>
+    <message>
+        <source>Save the summary</source>
+        <translation>Save the summary</translation>
+    </message>
+    <message>
+        <source>JSON file (*.json)</source>
+        <translation>JSON file (*.json)</translation>
+    </message>
+    <message>
+        <source>Text file (*.txt)</source>
+        <translation>Text file (*.txt)</translation>
+    </message>
+    <message>
+        <source>Web page (*.html)</source>
+        <translation>Web page (*.html)</translation>
+    </message>
+    <message>
+        <source>What was removed</source>
+        <translation>What was removed</translation>
+    </message>
+    <message>
+        <source>Every removed copy, the copy that was kept, and the SHA-256 fingerprint they share.</source>
+        <translation>Every removed copy, the copy that was kept, and the SHA-256 fingerprint they share.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Kept: %1</source>
+        <translation>Kept: %1</translation>
+    </message>
+    <message>
+        <source>Save as</source>
+        <translation>Save as</translation>
+    </message>
+    <message>
+        <source>Web page</source>
+        <translation>Web page</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Done</translation>
+    </message>
+</context>
+<context>
+    <name>RescanDialog</name>
+    <message>
+        <source>Start a new scan?</source>
+        <translation>Start a new scan?</translation>
+    </message>
+    <message>
+        <source>You picked files by hand. A new scan starts the review over, so that selection is lost. Nothing is moved or deleted.</source>
+        <translation>You picked files by hand. A new scan starts the review over, so that selection is lost. Nothing is moved or deleted.</translation>
+    </message>
+    <message>
+        <source>Keep reviewing</source>
+        <translation>Keep reviewing</translation>
+    </message>
+    <message>
+        <source>Scan again</source>
+        <translation>Scan again</translation>
     </message>
 </context>
 <context>
@@ -537,6 +787,22 @@
         <translation>Custom selection</translation>
     </message>
     <message>
+        <source>Documents</source>
+        <translation>Documents</translation>
+    </message>
+    <message>
+        <source>All file types</source>
+        <translation>All file types</translation>
+    </message>
+    <message>
+        <source>Files from %1</source>
+        <translation>Files from %1</translation>
+    </message>
+    <message>
+        <source>Files of any size</source>
+        <translation>Files of any size</translation>
+    </message>
+    <message>
         <source>Most space first</source>
         <translation>Most space first</translation>
     </message>
@@ -550,7 +816,10 @@
     </message>
     <message numerus="yes">
         <source>We found %Ln file(s) with duplicates</source>
-        <translation><numerusform>We found %Ln file with duplicates</numerusform><numerusform>We found %Ln files with duplicates</numerusform></translation>
+        <translation>
+            <numerusform>We found %Ln file with duplicates</numerusform>
+            <numerusform>We found %Ln files with duplicates</numerusform>
+        </translation>
     </message>
     <message>
         <source>No duplicates found</source>
@@ -558,15 +827,14 @@
     </message>
     <message numerus="yes">
         <source>In %1  ·  %Ln file(s) checked in %2</source>
-        <translation><numerusform>In %1  ·  %Ln file checked in %2</numerusform><numerusform>In %1  ·  %Ln files checked in %2</numerusform></translation>
+        <translation>
+            <numerusform>In %1  ·  %Ln file checked in %2</numerusform>
+            <numerusform>In %1  ·  %Ln files checked in %2</numerusform>
+        </translation>
     </message>
     <message>
         <source>Scan again</source>
         <translation>Scan again</translation>
-    </message>
-    <message>
-        <source>New scan</source>
-        <translation>New scan</translation>
     </message>
     <message>
         <source>Files with copies</source>
@@ -598,7 +866,10 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s)</source>
-        <translation><numerusform>%Ln file</numerusform><numerusform>%Ln files</numerusform></translation>
+        <translation>
+            <numerusform>%Ln file</numerusform>
+            <numerusform>%Ln files</numerusform>
+        </translation>
     </message>
     <message>
         <source>Search names and folders</source>
@@ -619,6 +890,34 @@
     <message>
         <source>Music</source>
         <translation>Music</translation>
+    </message>
+    <message>
+        <source>Start a new search</source>
+        <translation>Start a new search</translation>
+    </message>
+    <message>
+        <source>Filters of this scan</source>
+        <translation>Filters of this scan</translation>
+    </message>
+    <message>
+        <source>Scanned with</source>
+        <translation>Scanned with</translation>
+    </message>
+    <message>
+        <source>Folder: %1</source>
+        <translation>Folder: %1</translation>
+    </message>
+    <message>
+        <source>Hidden files skipped</source>
+        <translation>Hidden files skipped</translation>
+    </message>
+    <message>
+        <source>Hidden files included</source>
+        <translation>Hidden files included</translation>
+    </message>
+    <message>
+        <source>Change filters</source>
+        <translation>Change filters</translation>
     </message>
     <message>
         <source>Docs</source>
@@ -654,7 +953,10 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) selected  ·  %1 will be freed</source>
-        <translation><numerusform>%Ln file selected  ·  %1 will be freed</numerusform><numerusform>%Ln files selected  ·  %1 will be freed</numerusform></translation>
+        <translation>
+            <numerusform>%Ln file selected  ·  %1 will be freed</numerusform>
+            <numerusform>%Ln files selected  ·  %1 will be freed</numerusform>
+        </translation>
     </message>
     <message>
         <source>No files selected</source>
@@ -671,6 +973,68 @@
     <message>
         <source>Move to %1</source>
         <translation>Move to %1</translation>
+    </message>
+</context>
+<context>
+    <name>ScanOptions</name>
+    <message>
+        <source>Everything</source>
+        <translation>Everything</translation>
+    </message>
+    <message>
+        <source>Photos</source>
+        <translation>Photos</translation>
+    </message>
+    <message>
+        <source>Videos</source>
+        <translation>Videos</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>Music</translation>
+    </message>
+    <message>
+        <source>Documents</source>
+        <translation>Documents</translation>
+    </message>
+    <message>
+        <source>What should Dupster look for?</source>
+        <translation>What should Dupster look for?</translation>
+    </message>
+    <message>
+        <source>Skip files smaller than</source>
+        <translation>Skip files smaller than</translation>
+    </message>
+    <message>
+        <source>Any size</source>
+        <translation>Any size</translation>
+    </message>
+    <message>
+        <source>Skip hidden files and app data</source>
+        <translation>Skip hidden files and app data</translation>
+    </message>
+    <message>
+        <source>Recommended</source>
+        <translation>Recommended</translation>
+    </message>
+</context>
+<context>
+    <name>ScanOptionsDialog</name>
+    <message>
+        <source>Change filters</source>
+        <translation>Change filters</translation>
+    </message>
+    <message>
+        <source>Dupster scans %1 again with these settings.</source>
+        <translation>Dupster scans %1 again with these settings.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Scan with these filters</source>
+        <translation>Scan with these filters</translation>
     </message>
 </context>
 <context>
@@ -705,7 +1069,10 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) in this folder</source>
-        <translation><numerusform>%Ln file in this folder</numerusform><numerusform>%Ln files in this folder</numerusform></translation>
+        <translation>
+            <numerusform>%Ln file in this folder</numerusform>
+            <numerusform>%Ln files in this folder</numerusform>
+        </translation>
     </message>
     <message>
         <source>Compare contents</source>
@@ -803,48 +1170,20 @@
         <translation>Remove from the list</translation>
     </message>
     <message>
-        <source>What should Dupster look for?</source>
-        <translation>What should Dupster look for?</translation>
+        <source>Back to results</source>
+        <translation>Back to results</translation>
     </message>
     <message>
-        <source>Everything</source>
-        <translation>Everything</translation>
-    </message>
-    <message>
-        <source>Photos</source>
-        <translation>Photos</translation>
-    </message>
-    <message>
-        <source>Videos</source>
-        <translation>Videos</translation>
-    </message>
-    <message>
-        <source>Music</source>
-        <translation>Music</translation>
-    </message>
-    <message>
-        <source>Documents</source>
-        <translation>Documents</translation>
-    </message>
-    <message>
-        <source>Skip files smaller than</source>
-        <translation>Skip files smaller than</translation>
-    </message>
-    <message>
-        <source>Any size</source>
-        <translation>Any size</translation>
-    </message>
-    <message>
-        <source>Skip hidden files and app data</source>
-        <translation>Skip hidden files and app data</translation>
-    </message>
-    <message>
-        <source>Recommended</source>
-        <translation>Recommended</translation>
+        <source>Choose a folder first</source>
+        <translation>Choose a folder first</translation>
     </message>
     <message>
         <source>Safe by design</source>
         <translation>Safe by design</translation>
+    </message>
+    <message>
+        <source>Ready to scan %1</source>
+        <translation>Ready to scan %1</translation>
     </message>
     <message>
         <source>Scanning only reads your files. Nothing changes until you confirm, and removed copies go to the %1.</source>
@@ -946,8 +1285,8 @@
         <translation>You have %1.</translation>
     </message>
     <message>
-        <source>What's new</source>
-        <translation>What's new</translation>
+        <source>What&apos;s new</source>
+        <translation>What&apos;s new</translation>
     </message>
     <message>
         <source>Update now</source>

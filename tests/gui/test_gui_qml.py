@@ -15,7 +15,7 @@ def test_every_screen_loads_without_qml_warnings(qtbot, make_ui, library):
     pump(100)
     assert window.findChild(QObject, "confirmDialog") is not None
     assert window.findChild(QObject, "aboutDialog") is not None
-    controller.removeMarked(True)
+    controller.removeMarked()
     qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
     pump(200)
     controller.newScan()

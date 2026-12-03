@@ -11,9 +11,6 @@ Popup {
     focus: true
     padding: 0
     closePolicy: Popup.CloseOnEscape
-    property bool dryRun: false
-
-    onOpened: dryRun = false
 
     Overlay.modal: Rectangle {
         color: Theme.overlay
@@ -120,22 +117,37 @@ Popup {
                 }
                 RowLayout {
                     Layout.topMargin: 16
+                    Layout.fillWidth: true
                     spacing: 10
                     CheckDot {
-                        objectName: "dryRunCheck"
-                        checked: dialog.dryRun
+                        objectName: "removeEmptyFoldersCheck"
+                        checked: backend.removeEmptyFolders
                         tone: Theme.accent
-                        onToggled: dialog.dryRun = !dialog.dryRun
+                        onToggled: backend.setRemoveEmptyFolders(!backend.removeEmptyFolders)
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.name: qsTr("Also remove folders left empty")
+                        Accessible.checkable: true
+                        Accessible.checked: checked
+                        Keys.onSpacePressed: backend.setRemoveEmptyFolders(!backend.removeEmptyFolders)
                     }
                     ColumnLayout {
                         spacing: 1
+                        Layout.fillWidth: true
                         Text {
-                            text: qsTr("Dry run")
+                            text: qsTr("Also remove folders left empty")
                             font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
                             color: Theme.text
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.setRemoveEmptyFolders(!backend.removeEmptyFolders)
+                            }
                         }
                         Text {
-                            text: qsTr("Only show what would happen. Nothing is moved.")
+                            Layout.fillWidth: true
+                            text: qsTr("Folders that hold nothing else afterwards go to the %1 too, never the scanned folder itself.").arg(backend.trashName)
+                            wrapMode: Text.WordWrap
                             font.family: Theme.font; font.pixelSize: Theme.textMd
                             color: Theme.textMuted
                         }
@@ -164,10 +176,10 @@ Popup {
                 }
                 AppButton {
                     objectName: "confirmMoveButton"
-                    variant: dialog.dryRun ? "primary" : "danger"
-                    text: dialog.dryRun ? qsTr("Run dry run") : qsTr("Move to %1").arg(backend.trashName)
-                    iconName: dialog.dryRun ? "eye" : "trash-2"
-                    onClicked: { backend.removeMarked(dialog.dryRun); dialog.close() }
+                    variant: "danger"
+                    text: qsTr("Move to %1").arg(backend.trashName)
+                    iconName: "trash-2"
+                    onClicked: { backend.removeMarked(); dialog.close() }
                 }
             }
         }

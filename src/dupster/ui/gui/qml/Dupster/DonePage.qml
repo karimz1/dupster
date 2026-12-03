@@ -4,10 +4,10 @@ import QtQuick.Layouts
 Item {
     id: page
     readonly property var r: backend.lastReport
-    readonly property bool dry: !!r.dryRun
+    readonly property bool undone: !!r.undone
 
     Card {
-        width: 640
+        width: Math.min(700, page.width - 48)
         height: content.implicitHeight + 80
         anchors.centerIn: parent
         radius: Theme.radiusXl
@@ -24,12 +24,12 @@ Item {
                 id: badge
                 Layout.alignment: Qt.AlignHCenter
                 width: 92; height: 92; radius: 46
-                color: page.dry ? Theme.accentSoft : Theme.successSoft
+                color: page.undone ? Theme.accentSoft : Theme.successSoft
                 Rectangle {
                     anchors.centerIn: parent
                     width: 64; height: 64; radius: 32
-                    color: page.dry ? Theme.accent : Theme.success
-                    Icon { anchors.centerIn: parent; name: page.dry ? "eye" : "check"; size: 34; color: "#FFFFFF" }
+                    color: page.undone ? Theme.accent : Theme.success
+                    Icon { anchors.centerIn: parent; name: page.undone ? "rotate-ccw" : "check"; size: 34; color: "#FFFFFF" }
                 }
                 scale: 0.6
                 Component.onCompleted: pop.start()
@@ -39,8 +39,11 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 24
                 objectName: "doneTitle"
-                text: page.dry ? qsTr("Dry run finished, nothing was changed")
-                               : qsTr("All done! %Ln copies cleaned up", "", page.r.removed || 0)
+                Layout.maximumWidth: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: page.undone ? qsTr("%Ln file(s) put back", "", page.r.restoredCount || 0)
+                                  : qsTr("All done! %Ln copies cleaned up", "", page.r.removed || 0)
                 font.family: Theme.font; font.pixelSize: Theme.text2xl; font.weight: Font.Bold
                 color: Theme.text
             }
@@ -50,8 +53,8 @@ Item {
                 Layout.maximumWidth: 480
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: page.dry
-                      ? qsTr("%Ln file(s) (%1) would be moved to the %2. Go back to make it real.", "", page.r.removed || 0).arg(backend.formatSize(page.r.bytes || 0)).arg(backend.trashName)
+                text: page.undone
+                      ? qsTr("Everything is back where it was. Scan again to review the duplicates.")
                       : (page.r.purged && backend.trashedCount === 0
                          ? qsTr("One copy of every file is still where it was.")
                          : qsTr("Changed your mind? You can restore them from the %1 at any time.").arg(backend.trashName))
@@ -60,9 +63,19 @@ Item {
                 color: Theme.textMuted
             }
 
+            Text {
+                objectName: "doneFolders"
+                visible: !page.undone && (page.r.folders || 0) > 0
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 6
+                text: qsTr("%Ln empty folder(s) removed", "", page.r.folders || 0)
+                font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.Medium
+                color: Theme.textMuted
+            }
+
             TrashHint {
                 objectName: "doneTrashHint"
-                visible: !page.dry && (page.r.removed || 0) > 0 && !page.r.purged
+                visible: !page.undone && (page.r.removed || 0) > 0 && !page.r.purged
                 Layout.fillWidth: true
                 Layout.topMargin: 24
                 bytes: backend.trashedCount > 0 ? backend.trashedBytes : (page.r.bytes || 0)
@@ -131,19 +144,69 @@ Item {
                 }
             }
 
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
+            // Undo failures: what stayed in the Trash and why.
+            Text {
+                objectName: "undoProblems"
+                visible: page.undone && (page.r.restoreFailedCount || 0) > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 14
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: qsTr("%Ln file(s) stayed in the %1: ", "", page.r.restoreFailedCount || 0).arg(backend.trashName)
+                      + (page.r.restoreFailed || []).slice(0, 3).map(function(f) { return f.name + " (" + f.reason + ")" }).join(", ")
+                font.family: Theme.font; font.pixelSize: Theme.textMd
+                color: Theme.warning
+            }
+
+            Flow {
+                Layout.fillWidth: true
                 Layout.topMargin: 28
                 spacing: 10
+                layoutDirection: Qt.LeftToRight
+                // centre the buttons
+                leftPadding: Math.max(0, (width - buttonsWidth) / 2)
+                readonly property real buttonsWidth: {
+                    var w = 0, n = 0
+                    for (var i = 0; i < children.length; ++i)
+                        if (children[i].visible) { w += children[i].implicitWidth; n++ }
+                    return w + Math.max(0, n - 1) * spacing
+                }
+                AppButton {
+                    objectName: "undoButton"
+                    visible: backend.canUndo || backend.restoring
+                    enabled: backend.canUndo
+                    variant: "secondary"
+                    text: backend.restoring ? qsTr("Putting back…") : qsTr("Undo")
+                    iconName: "rotate-ccw"
+                    Accessible.description: qsTr("Put the files back from the %1").arg(backend.trashName)
+                    onClicked: backend.undoRemoval()
+                }
+                AppButton {
+                    objectName: "showRemovedButton"
+                    visible: backend.removalLog.length > 0
+                    variant: "secondary"
+                    text: qsTr("What was removed")
+                    iconName: "list"
+                    onClicked: summary.open()
+                }
                 AppButton {
                     variant: "secondary"
-                    visible: backend.groupCount > 0
-                    text: page.dry ? qsTr("Back to review") : qsTr("Review remaining")
+                    visible: backend.groupCount > 0 && backend.resultsCurrent && !page.undone
+                    text: qsTr("Review remaining")
                     iconName: "arrow-left"
                     onClicked: backend.backToResults()
                 }
                 AppButton {
-                    text: qsTr("Scan another folder")
+                    objectName: "doneScanAgainButton"
+                    visible: page.undone
+                    text: qsTr("Scan again")
+                    iconName: "rotate-ccw"
+                    onClicked: backend.startScan()
+                }
+                AppButton {
+                    objectName: "newSearchButton"
+                    variant: page.undone ? "secondary" : "primary"
+                    text: qsTr("Start a new search")
                     iconName: "folder-search"
                     onClicked: backend.newScan()
                 }
@@ -151,5 +214,6 @@ Item {
         }
     }
 
+    RemovalSummaryDialog { id: summary; objectName: "removalSummary" }
     FreeSpaceDialog { id: freeDialog; objectName: "freeSpaceDialog" }
 }

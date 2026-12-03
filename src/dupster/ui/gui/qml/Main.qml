@@ -6,12 +6,18 @@ import Dupster
 
 ApplicationWindow {
     id: window
-    width: 1440
-    height: 900
+    width: backend.windowSize.width
+    height: backend.windowSize.height
     minimumWidth: 800
     minimumHeight: 600
     readonly property bool compactHeader: width < 1240
-    visible: true
+    // Opens maximized (not full screen) unless the user last left it restored.
+    Component.onCompleted: {
+        showPage(backend.page)
+        if (backend.startMaximized) window.showMaximized()
+        else window.show()
+    }
+    onClosing: backend.rememberWindow(window.visibility === Window.Maximized, window.width, window.height)
     title: qsTr("Dupster – Duplicate File Finder")
     color: Theme.bg
     font.family: Theme.font
@@ -24,6 +30,25 @@ ApplicationWindow {
         { page: "results", label: qsTr("Review") },
         { page: "done", label: qsTr("Done") }
     ]
+    function stepHint(page) {
+        switch (page) {
+        case "start": return qsTr("Back to the folder and filters")
+        case "scan": return backend.page === "start" ? qsTr("Start the scan") : qsTr("Scan this folder again")
+        case "results": return qsTr("Back to the results")
+        case "done": return qsTr("Back to the summary")
+        }
+        return ""
+    }
+    // Going to "Scan" from the results starts a new scan; ask first if files
+    // were picked by hand, since that selection would be lost.
+    function goToStep(page) {
+        if (!backend.reachableSteps[page]) return
+        if (page === "scan" && backend.page === "results" && backend.selectionEdited) {
+            rescanConfirm.ask(function() { backend.goToStep("scan") })
+            return
+        }
+        backend.goToStep(page)
+    }
     function stepIndex(page) {
         for (var i = 0; i < steps.length; ++i) if (steps[i].page === page) return i
         return 0
@@ -87,51 +112,108 @@ ApplicationWindow {
             }
             Item { Layout.fillWidth: true }
 
-            // Step indicator
+            // Step indicator: click a step (or press Alt+1..4) to go back to it.
             Row {
+                id: stepper
+                objectName: "stepper"
                 spacing: 6
+                Accessible.role: Accessible.PageTabList
+                Accessible.name: qsTr("Steps")
                 Repeater {
                     model: window.steps
-                    delegate: Row {
+                    delegate: Item {
+                        id: step
                         required property var modelData
                         required property int index
+                        objectName: "step_" + modelData.page
                         readonly property int current: window.stepIndex(backend.page)
                         readonly property bool done: index < current
                         readonly property bool active: index === current
-                        spacing: 6
+                        readonly property bool reachable: !!backend.reachableSteps[modelData.page]
+                        readonly property bool hovered: stepMa.containsMouse && reachable
+                        implicitWidth: stepRow.implicitWidth
+                        implicitHeight: 34
+                        activeFocusOnTab: reachable
+                        opacity: active || done || reachable ? 1 : 0.7
+
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: qsTr("Step %1 of %2: %3").arg(index + 1).arg(window.steps.length).arg(modelData.label)
+                        Accessible.description: active ? qsTr("Current step")
+                                                : (reachable ? window.stepHint(modelData.page) : qsTr("Not available yet"))
+                        Accessible.selected: active
+                        Accessible.focusable: reachable
+                        Accessible.onPressAction: window.goToStep(modelData.page)
+                        Keys.onReturnPressed: window.goToStep(modelData.page)
+                        Keys.onEnterPressed: window.goToStep(modelData.page)
+                        Keys.onSpacePressed: window.goToStep(modelData.page)
+
+                        ToolTip.visible: hovered || (activeFocus && reachable)
+                        ToolTip.delay: 400
+                        ToolTip.text: window.stepHint(modelData.page)
+
                         Rectangle {
-                            width: 26; height: 26; radius: 13
+                            // hover and keyboard focus highlight
+                            anchors.fill: parent
+                            anchors.leftMargin: -6
+                            anchors.rightMargin: step.index < window.steps.length - 1 ? 34 : -6
+                            radius: 17
+                            color: step.hovered ? Theme.surfaceHover : "transparent"
+                            border.width: step.activeFocus ? 2 : 0
+                            border.color: Theme.accent
+                        }
+                        Row {
+                            id: stepRow
+                            spacing: 6
                             anchors.verticalCenter: parent.verticalCenter
-                            color: parent.active ? Theme.accent : (parent.done ? Theme.accentSoft : Theme.surfaceSunken)
-                            border.width: parent.active || parent.done ? 0 : 1
-                            border.color: Theme.border
-                            Behavior on color { ColorAnimation { duration: Theme.normal } }
+                            Rectangle {
+                                width: 26; height: 26; radius: 13
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: step.active ? Theme.accent : (step.done ? Theme.accentSoft : Theme.surfaceSunken)
+                                border.width: step.active || step.done ? 0 : 1
+                                border.color: step.reachable ? Theme.accent : Theme.border
+                                Behavior on color { ColorAnimation { duration: Theme.normal } }
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !step.done || step.hovered
+                                    text: step.index + 1
+                                    font.family: Theme.font; font.pixelSize: Theme.textSm; font.weight: Font.Bold
+                                    color: step.active ? Theme.textOnAccent : (step.done ? Theme.accent : Theme.textMuted)
+                                }
+                                Icon {
+                                    anchors.centerIn: parent
+                                    visible: step.done && !step.hovered
+                                    name: "check"; size: 14; color: Theme.accent
+                                }
+                            }
                             Text {
-                                anchors.centerIn: parent
-                                visible: !parent.parent.done
-                                text: index + 1
-                                font.family: Theme.font; font.pixelSize: Theme.textSm; font.weight: Font.Bold
-                                color: parent.parent.active ? Theme.textOnAccent : Theme.textMuted
+                                visible: !window.compactHeader || step.active
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: step.modelData.label
+                                font.family: Theme.font; font.pixelSize: Theme.textMd
+                                font.weight: step.active ? Font.DemiBold : Font.Medium
+                                font.underline: step.hovered
+                                color: step.active ? Theme.text : (step.reachable ? Theme.accent : Theme.textMuted)
                             }
-                            Icon {
-                                anchors.centerIn: parent
-                                visible: parent.parent.done
-                                name: "check"; size: 14; color: Theme.accent
+                            Rectangle {
+                                visible: step.index < window.steps.length - 1
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 28; height: 2; radius: 1
+                                color: step.done ? Theme.accent : Theme.border
                             }
                         }
-                        Text {
-                            visible: !window.compactHeader || parent.active
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.label
-                            font.family: Theme.font; font.pixelSize: Theme.textMd
-                            font.weight: parent.active ? Font.DemiBold : Font.Medium
-                            color: parent.active ? Theme.text : Theme.textMuted
+                        MouseArea {
+                            id: stepMa
+                            anchors.fill: parent
+                            anchors.rightMargin: step.index < window.steps.length - 1 ? 34 : 0
+                            hoverEnabled: true
+                            enabled: step.reachable
+                            cursorShape: step.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: window.goToStep(step.modelData.page)
                         }
-                        Rectangle {
-                            visible: index < window.steps.length - 1
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 28; height: 2; radius: 1
-                            color: parent.done ? Theme.accent : Theme.border
+                        Shortcut {
+                            sequence: "Alt+" + (step.index + 1)
+                            enabled: step.reachable
+                            onActivated: window.goToStep(step.modelData.page)
                         }
                     }
                 }
@@ -254,25 +336,9 @@ ApplicationWindow {
         var comp = page === "scan" ? scanPage : page === "results" ? resultsPage : page === "done" ? donePage : startPage
         stack.replace(stack.currentItem, comp)
     }
-    Component.onCompleted: showPage(backend.page)
-
-    footer: Item {
-        implicitHeight: 30
-        Rectangle { width: parent.width; height: 1; color: Theme.border; opacity: 0.6 }
-        Text {
-            objectName: "authorLink"
-            anchors.centerIn: parent
-            text: qsTr("A tool by <a href=\"author\">Karim Zouine</a>")
-            textFormat: Text.StyledText
-            linkColor: Theme.textMuted
-            font.family: Theme.font; font.pixelSize: Theme.textSm
-            color: Theme.textSubtle
-            onLinkActivated: backend.openAuthor()
-            HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
-        }
-    }
 
     ConfirmDialog { id: confirm; objectName: "confirmDialog" }
+    RescanDialog { id: rescanConfirm; objectName: "rescanConfirm" }
     AboutDialog { id: about; objectName: "aboutDialog" }
 
     Toast {

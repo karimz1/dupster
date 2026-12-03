@@ -54,7 +54,10 @@ def _throwaway_settings() -> QSettings:
     import tempfile
 
     folder = tempfile.mkdtemp(prefix="dupster-self-test-")
-    return QSettings(str(Path(folder) / "settings.ini"), QSettings.Format.IniFormat)
+    settings = QSettings(str(Path(folder) / "settings.ini"), QSettings.Format.IniFormat)
+    # A fixed 1440x900 window, so self-test screenshots look the same everywhere.
+    settings.setValue("window/maximized", False)
+    return settings
 
 
 def create_app(argv: Optional[list] = None) -> QGuiApplication:
