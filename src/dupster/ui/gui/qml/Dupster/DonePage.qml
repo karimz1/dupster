@@ -52,7 +52,9 @@ Item {
                 wrapMode: Text.WordWrap
                 text: page.dry
                       ? qsTr("%Ln file(s) (%1) would be moved to the %2. Go back to make it real.", "", page.r.removed || 0).arg(backend.formatSize(page.r.bytes || 0)).arg(backend.trashName)
-                      : qsTr("Changed your mind? You can restore them from the %1 at any time.").arg(backend.trashName)
+                      : (page.r.purged && backend.trashedCount === 0
+                         ? qsTr("One copy of every file is still where it was.")
+                         : qsTr("Changed your mind? You can restore them from the %1 at any time.").arg(backend.trashName))
                 font.family: Theme.font; font.pixelSize: Theme.textBase
                 lineHeight: 1.25
                 color: Theme.textMuted

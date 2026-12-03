@@ -121,6 +121,17 @@ def self_test_report(engine: QQmlApplicationEngine) -> list:
     return problems
 
 
+def _teardown(engine: QQmlApplicationEngine, controller: Controller) -> None:
+    """Destroy the window before the backend it binds to, so QML sees no nulls."""
+    from PySide6.QtCore import QEvent
+
+    controller.shutdown()
+    for root in engine.rootObjects():
+        root.setProperty("visible", False)
+    engine.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def run_app(
     folder: Optional[str] = None, argv: Optional[list] = None, self_test: bool = False
 ) -> int:
@@ -146,13 +157,11 @@ def run_app(
 
         QTimer.singleShot(1500, finish)
         app.exec()
-        controller.shutdown()
-        del engine
+        _teardown(engine, controller)
         return result["code"]
     controller.updater.schedule_startup_check()
     code = app.exec()
-    controller.shutdown()
-    del engine
+    _teardown(engine, controller)
     return code
 
 

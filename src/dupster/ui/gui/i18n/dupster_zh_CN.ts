@@ -68,8 +68,8 @@
         <translation>立即检查</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>由 &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt; 开发</translation>
+        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
+        <translation>由 &lt;a href="author"&gt;Karim Zouine&lt;/a&gt; 开发</translation>
     </message>
 </context>
 <context>
@@ -80,9 +80,7 @@
     </message>
     <message numerus="yes">
         <source>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</source>
-        <translation>
-            <numerusform>第 %1 组，共 %2 组  ·  %Ln 个相同副本  ·  每个 %3</numerusform>
-        </translation>
+        <translation><numerusform>第 %1 组，共 %2 组  ·  %Ln 个相同副本  ·  每个 %3</numerusform></translation>
     </message>
     <message>
         <source>Dupster computed a SHA-256 fingerprint of every copy. The same fingerprint means the content is identical, byte for byte.
@@ -141,9 +139,7 @@
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
-        <translation>
-            <numerusform>将 %Ln 个文件移到%1？</numerusform>
-        </translation>
+        <translation><numerusform>将 %Ln 个文件移到%1？</numerusform></translation>
     </message>
     <message>
         <source>One copy of every file is always kept, and you can get anything back from the %1 later.</source>
@@ -273,9 +269,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
-        <translation>
-            <numerusform>有 %Ln 个文件无法删除，仍在回收站中。</numerusform>
-        </translation>
+        <translation><numerusform>有 %Ln 个文件无法删除，仍在回收站中。</numerusform></translation>
     </message>
 </context>
 <context>
@@ -286,15 +280,15 @@
     </message>
     <message numerus="yes">
         <source>All done! %Ln copies cleaned up</source>
-        <translation>
-            <numerusform>完成！已清理 %Ln 个副本</numerusform>
-        </translation>
+        <translation><numerusform>完成！已清理 %Ln 个副本</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) (%1) would be moved to the %2. Go back to make it real.</source>
-        <translation>
-            <numerusform>将有 %Ln 个文件（%1）移到%2。返回即可正式执行。</numerusform>
-        </translation>
+        <translation><numerusform>将有 %Ln 个文件（%1）移到%2。返回即可正式执行。</numerusform></translation>
+    </message>
+    <message>
+        <source>One copy of every file is still where it was.</source>
+        <translation>每个文件仍有一份保留在原处。</translation>
     </message>
     <message>
         <source>Changed your mind? You can restore them from the %1 at any time.</source>
@@ -306,9 +300,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) were skipped</source>
-        <translation>
-            <numerusform>已跳过 %Ln 个文件</numerusform>
-        </translation>
+        <translation><numerusform>已跳过 %Ln 个文件</numerusform></translation>
     </message>
     <message>
         <source>Back to review</source>
@@ -327,12 +319,10 @@
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>
-        <translation>
-            <numerusform>永久删除 %Ln 个文件？</numerusform>
-        </translation>
+        <translation><numerusform>永久删除 %Ln 个文件？</numerusform></translation>
     </message>
     <message>
-        <source>This frees up %1 right away. This can&apos;t be undone.</source>
+        <source>This frees up %1 right away. This can't be undone.</source>
         <translation>这会立即释放 %1，且无法撤销。</translation>
     </message>
     <message>
@@ -359,9 +349,7 @@
     <name>ListResults</name>
     <message numerus="yes">
         <source>%Ln identical copies  ·  %1 each</source>
-        <translation>
-            <numerusform>%Ln 个相同副本  ·  每个 %1</numerusform>
-        </translation>
+        <translation><numerusform>%Ln 个相同副本  ·  每个 %1</numerusform></translation>
     </message>
     <message>
         <source>Save %1</source>
@@ -443,8 +431,8 @@
         <translation>深色</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>由 &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt; 开发</translation>
+        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
+        <translation>由 &lt;a href="author"&gt;Karim Zouine&lt;/a&gt; 开发</translation>
     </message>
 </context>
 <context>
@@ -562,9 +550,7 @@
     </message>
     <message numerus="yes">
         <source>We found %Ln file(s) with duplicates</source>
-        <translation>
-            <numerusform>发现 %Ln 个文件有重复</numerusform>
-        </translation>
+        <translation><numerusform>发现 %Ln 个文件有重复</numerusform></translation>
     </message>
     <message>
         <source>No duplicates found</source>
@@ -572,9 +558,7 @@
     </message>
     <message numerus="yes">
         <source>In %1  ·  %Ln file(s) checked in %2</source>
-        <translation>
-            <numerusform>位于 %1  ·  用时 %2 检查了 %Ln 个文件</numerusform>
-        </translation>
+        <translation><numerusform>位于 %1  ·  用时 %2 检查了 %Ln 个文件</numerusform></translation>
     </message>
     <message>
         <source>Scan again</source>
@@ -614,9 +598,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s)</source>
-        <translation>
-            <numerusform>%Ln 个文件</numerusform>
-        </translation>
+        <translation><numerusform>%Ln 个文件</numerusform></translation>
     </message>
     <message>
         <source>Search names and folders</source>
@@ -672,9 +654,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) selected  ·  %1 will be freed</source>
-        <translation>
-            <numerusform>已选择 %Ln 个文件  ·  将释放 %1</numerusform>
-        </translation>
+        <translation><numerusform>已选择 %Ln 个文件  ·  将释放 %1</numerusform></translation>
     </message>
     <message>
         <source>No files selected</source>
@@ -725,9 +705,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) in this folder</source>
-        <translation>
-            <numerusform>此文件夹中有 %Ln 个文件</numerusform>
-        </translation>
+        <translation><numerusform>此文件夹中有 %Ln 个文件</numerusform></translation>
     </message>
     <message>
         <source>Compare contents</source>
@@ -968,7 +946,7 @@
         <translation>当前版本 %1。</translation>
     </message>
     <message>
-        <source>What&apos;s new</source>
+        <source>What's new</source>
         <translation>新功能</translation>
     </message>
     <message>

@@ -140,7 +140,20 @@ dupster --help
 
 ### Desktop app (preview)
 
-Not a terminal person? `dupster gui` opens a guided desktop window on the same engine as the TUI. It looks and works the same on Windows, macOS and Linux, in light and dark mode.
+Not a terminal person? The desktop app is a guided window on the same engine as the TUI. It looks and works the same on Windows, macOS and Linux, in light and dark mode, in English, German (Deutsch) and Simplified Chinese (简体中文).
+
+**Download, nothing to install.** Every release has the desktop app with Python, Qt and the fonts inside:
+
+| Platform | File | How to start it |
+| --- | --- | --- |
+| Windows | `dupster-setup-windows-amd64.exe` / `-arm64.exe` | Installer: Start Menu entry, optional desktop shortcut, "Find duplicates with Dupster" when you right-click a folder in Explorer. Installs just for you (no admin rights) or for everyone. |
+| Windows | `dupster-gui-windows-amd64.exe` / `-arm64.exe` | Portable: a single file, double-click it. |
+| macOS | `dupster-gui-darwin-arm64.dmg` (Apple Silicon) / `-amd64.dmg` (Intel) | Open it and drag Dupster to Applications. |
+| Linux | `dupster-gui-linux-amd64.AppImage` / `-arm64.AppImage` | `chmod +x` the file and run it. |
+
+What your system needs: Windows 10 or 11; macOS 14 Sonoma or newer; Linux with glibc 2.35+ (x86-64, e.g. Ubuntu 22.04+, Debian 12+, Fedora 36+) or glibc 2.39+ (ARM64, e.g. Ubuntu 24.04+), an X11 or Wayland desktop with OpenGL/EGL drivers (always there on a desktop install), and FUSE to start AppImages directly (otherwise run it with `--appimage-extract-and-run`). The builds are not code signed yet, so Windows SmartScreen and macOS Gatekeeper ask once (macOS: right-click the app, then **Open**).
+
+**Or with pip:**
 
 ```bash
 pip install "dupster-cli[gui]"
@@ -150,13 +163,15 @@ dupster gui ~/Pictures
 1. **Choose a folder**: drop it on the window, pick one of your usual places, or reopen a recent folder. You can limit the scan to photos, videos, music or documents and skip small files.
 2. **Scan**: live progress while Dupster finds and compares files. Cancel at any time.
 3. **Review**: every duplicate group as a list, a thumbnail grid, or side by side. Search, filter by type, and let Auto-select pick what to keep (oldest, newest or shortest path), or tick files yourself. One copy of every file is always kept.
-4. **Clean up**: removed copies go to the Trash or Recycle Bin, so you can restore them. A dry run shows what would happen without touching anything. The space is freed once you empty the Trash; the done screen reminds you and opens it for you.
+4. **Clean up**: removed copies go to the Trash or Recycle Bin, so you can restore them. A dry run shows what would happen without touching anything. The space is freed once the Trash is emptied: the done screen offers **Free up space now**, which deletes for good only the copies Dupster just moved there (after a "this can't be undone" confirmation) and shows how much space you got back. If Dupster cannot find them in the Trash, it opens the Trash for you instead.
 
 Compare shows each group's SHA-256 "digital fingerprint" and previews of photos (JPEG, PNG, HEIC/HEIF, AVIF, WebP, TIFF, PSD, GIF, BMP, ICO, SVG and the built-in preview of camera RAW files) and of text and code files. Files without a preview just show their details.
 
 The app checks GitHub for a newer release when it starts (only the version number is fetched, and you can turn it off under About). Standalone builds can update themselves after checking the release's SHA256SUMS.txt; pip and Homebrew installs get a link to the release page.
 
-The desktop app needs PySide6 6.12 or newer, which has no Linux ARM64 wheels yet. It is not part of the standalone executables yet.
+The language follows your system and can be changed under About. Recent folders are kept in a small database in your user data folder (remove one with the x, or clear them all; Clear can be undone).
+
+The pip install needs PySide6 6.12 or newer (on Linux ARM64 that means glibc 2.39+).
 
 ### TUI controls
 
@@ -261,6 +276,8 @@ uv sync --extra dev --extra gui --extra gui-test   # desktop app and its UI test
 QT_QPA_PLATFORM=offscreen uv run pytest tests/gui -v
 uv run tools/generate_gui_demo.py temp/demo-home     # needs Pillow
 xvfb-run -a uv run tools/gui_screenshots.py temp/demo-home temp/screenshots
+uv run tools/i18n.py update && uv run tools/i18n.py release   # after changing UI text
+uv pip install pyinstaller && uv run tools/build_gui.py       # desktop app for this OS
 uv run tools/benchmark.py ~/Downloads
 uv run tools/benchmark.py --generate temp/bench --files 8000
 ```

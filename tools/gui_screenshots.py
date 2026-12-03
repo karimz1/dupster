@@ -69,10 +69,11 @@ def main() -> None:
 
     app = create_app([sys.argv[0]])
     settings = QSettings()
-    settings.setValue(
-        "recentFolders", [str(home / "Pictures"), str(home / "Downloads"), str(home / "Documents")]
-    )
+    recent = ["Pictures", "Downloads", "Documents", "Desktop", "Music", "Videos"]
+    recent += ["Pictures/Iceland Trip", "Documents/Taxes", "Old Backup (USB)"]
+    settings.setValue("recentFolders", [str(home / name) for name in recent])
     settings.setValue("theme", "light")
+    settings.setValue("language", "en")
     controller = Controller(settings=settings)
     controller.open_url = lambda url: None
     controller.open_trash_fn = lambda: True
@@ -102,6 +103,12 @@ def main() -> None:
         print(path)
 
     shot("01-start-empty", 1200)
+    window.setProperty("width", 860)
+    window.setProperty("height", 820)
+    shot("01b-start-narrow", 1200)
+    window.setProperty("width", args.width)
+    window.setProperty("height", args.height)
+    pump(400)
 
     controller.chooseFolder(str(home))
     controller.setMinSizeIndex(0)
@@ -136,6 +143,19 @@ def main() -> None:
     plain_group = group_where(lambda g: g.files[0].name.endswith(".zip"))
     controller.selectFile(g.files[0].path)
     shot("04-results-list", 1500)
+    controller.setLanguage("de")
+    shot("04b-results-list-german", 1500)
+    controller.setViewMode("grid")
+    shot("04c-results-grid-german", 1500)
+    controller.setViewMode("list")
+    controller.setLanguage("zh_CN")
+    shot("04d-results-list-chinese", 1500)
+    controller.setViewMode("compare")
+    controller.selectFile(g.files[0].path)
+    shot("04e-compare-chinese", 1500)
+    controller.setViewMode("list")
+    controller.setLanguage("en")
+    controller.selectFile(g.files[0].path)
 
     controller.setViewMode("grid")
     controller.setFilterKind("image")
@@ -187,14 +207,27 @@ def main() -> None:
 
     controller.removeMarked(False)
     wait_for(lambda: controller.page == "done")
-    shot("17-done-trash-hint", 1200)
+    shot("17-done-free-up-space", 1200)
     controller.setThemeMode("dark")
     shot("18-dark-done", 1000)
+    controller.setThemeMode("light")
+    free_dialog = window.findChild(QObject, "freeSpaceDialog")
+    QMetaObject.invokeMethod(free_dialog, "open")
+    shot("19-free-up-space-confirm", 900)
+    QMetaObject.invokeMethod(free_dialog, "close")
+    pump(300)
+    controller.freeUpSpace()
+    wait_for(lambda: not controller.purging)
+    shot("20-done-space-freed", 1200)
+    controller.setLanguage("de")
+    shot("21-done-space-freed-german", 1000)
+    controller.setLanguage("en")
 
     trash = home / ".local" / "share" / "Trash" / "files"
     print(f"trash now holds {len(list(trash.iterdir())) if trash.is_dir() else 0} files")
-    controller.shutdown()
-    del engine
+    from dupster.ui.gui.app import _teardown
+
+    _teardown(engine, controller)
     app.quit()
     shutil.rmtree(work, ignore_errors=True)
 

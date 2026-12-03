@@ -68,8 +68,8 @@
         <translation>Check now</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</translation>
+        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
+        <translation>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -80,10 +80,7 @@
     </message>
     <message numerus="yes">
         <source>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</source>
-        <translation>
-            <numerusform>Group %1 of %2  ·  %Ln identical copy  ·  %3 each</numerusform>
-            <numerusform>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</numerusform>
-        </translation>
+        <translation><numerusform>Group %1 of %2  ·  %Ln identical copy  ·  %3 each</numerusform><numerusform>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</numerusform></translation>
     </message>
     <message>
         <source>Dupster computed a SHA-256 fingerprint of every copy. The same fingerprint means the content is identical, byte for byte.
@@ -142,10 +139,7 @@
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
-        <translation>
-            <numerusform>Move %Ln file to the %1?</numerusform>
-            <numerusform>Move %Ln files to the %1?</numerusform>
-        </translation>
+        <translation><numerusform>Move %Ln file to the %1?</numerusform><numerusform>Move %Ln files to the %1?</numerusform></translation>
     </message>
     <message>
         <source>One copy of every file is always kept, and you can get anything back from the %1 later.</source>
@@ -275,10 +269,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
-        <translation>
-            <numerusform>%Ln file could not be deleted and is still in the Trash.</numerusform>
-            <numerusform>%Ln files could not be deleted and are still in the Trash.</numerusform>
-        </translation>
+        <translation><numerusform>%Ln file could not be deleted and is still in the Trash.</numerusform><numerusform>%Ln files could not be deleted and are still in the Trash.</numerusform></translation>
     </message>
 </context>
 <context>
@@ -289,17 +280,15 @@
     </message>
     <message numerus="yes">
         <source>All done! %Ln copies cleaned up</source>
-        <translation>
-            <numerusform>All done! %Ln copy cleaned up</numerusform>
-            <numerusform>All done! %Ln copies cleaned up</numerusform>
-        </translation>
+        <translation><numerusform>All done! %Ln copy cleaned up</numerusform><numerusform>All done! %Ln copies cleaned up</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) (%1) would be moved to the %2. Go back to make it real.</source>
-        <translation>
-            <numerusform>%Ln file (%1) would be moved to the %2. Go back to make it real.</numerusform>
-            <numerusform>%Ln files (%1) would be moved to the %2. Go back to make it real.</numerusform>
-        </translation>
+        <translation><numerusform>%Ln file (%1) would be moved to the %2. Go back to make it real.</numerusform><numerusform>%Ln files (%1) would be moved to the %2. Go back to make it real.</numerusform></translation>
+    </message>
+    <message>
+        <source>One copy of every file is still where it was.</source>
+        <translation>One copy of every file is still where it was.</translation>
     </message>
     <message>
         <source>Changed your mind? You can restore them from the %1 at any time.</source>
@@ -311,10 +300,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) were skipped</source>
-        <translation>
-            <numerusform>%Ln file was skipped</numerusform>
-            <numerusform>%Ln files were skipped</numerusform>
-        </translation>
+        <translation><numerusform>%Ln file was skipped</numerusform><numerusform>%Ln files were skipped</numerusform></translation>
     </message>
     <message>
         <source>Back to review</source>
@@ -333,14 +319,11 @@
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>
-        <translation>
-            <numerusform>Delete %Ln file for good?</numerusform>
-            <numerusform>Delete %Ln files for good?</numerusform>
-        </translation>
+        <translation><numerusform>Delete %Ln file for good?</numerusform><numerusform>Delete %Ln files for good?</numerusform></translation>
     </message>
     <message>
-        <source>This frees up %1 right away. This can&apos;t be undone.</source>
-        <translation>This frees up %1 right away. This can&apos;t be undone.</translation>
+        <source>This frees up %1 right away. This can't be undone.</source>
+        <translation>This frees up %1 right away. This can't be undone.</translation>
     </message>
     <message>
         <source>Only the copies Dupster just moved to the %1 are deleted. Everything else in your %1 stays where it is, and you keep one copy of every file.</source>
@@ -366,10 +349,7 @@
     <name>ListResults</name>
     <message numerus="yes">
         <source>%Ln identical copies  ·  %1 each</source>
-        <translation>
-            <numerusform>%Ln identical copy  ·  %1</numerusform>
-            <numerusform>%Ln identical copies  ·  %1 each</numerusform>
-        </translation>
+        <translation><numerusform>%Ln identical copy  ·  %1</numerusform><numerusform>%Ln identical copies  ·  %1 each</numerusform></translation>
     </message>
     <message>
         <source>Save %1</source>
@@ -451,8 +431,8 @@
         <translation>Dark</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</translation>
+        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
+        <translation>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -570,10 +550,7 @@
     </message>
     <message numerus="yes">
         <source>We found %Ln file(s) with duplicates</source>
-        <translation>
-            <numerusform>We found %Ln file with duplicates</numerusform>
-            <numerusform>We found %Ln files with duplicates</numerusform>
-        </translation>
+        <translation><numerusform>We found %Ln file with duplicates</numerusform><numerusform>We found %Ln files with duplicates</numerusform></translation>
     </message>
     <message>
         <source>No duplicates found</source>
@@ -581,10 +558,7 @@
     </message>
     <message numerus="yes">
         <source>In %1  ·  %Ln file(s) checked in %2</source>
-        <translation>
-            <numerusform>In %1  ·  %Ln file checked in %2</numerusform>
-            <numerusform>In %1  ·  %Ln files checked in %2</numerusform>
-        </translation>
+        <translation><numerusform>In %1  ·  %Ln file checked in %2</numerusform><numerusform>In %1  ·  %Ln files checked in %2</numerusform></translation>
     </message>
     <message>
         <source>Scan again</source>
@@ -624,10 +598,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s)</source>
-        <translation>
-            <numerusform>%Ln file</numerusform>
-            <numerusform>%Ln files</numerusform>
-        </translation>
+        <translation><numerusform>%Ln file</numerusform><numerusform>%Ln files</numerusform></translation>
     </message>
     <message>
         <source>Search names and folders</source>
@@ -683,10 +654,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) selected  ·  %1 will be freed</source>
-        <translation>
-            <numerusform>%Ln file selected  ·  %1 will be freed</numerusform>
-            <numerusform>%Ln files selected  ·  %1 will be freed</numerusform>
-        </translation>
+        <translation><numerusform>%Ln file selected  ·  %1 will be freed</numerusform><numerusform>%Ln files selected  ·  %1 will be freed</numerusform></translation>
     </message>
     <message>
         <source>No files selected</source>
@@ -737,10 +705,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) in this folder</source>
-        <translation>
-            <numerusform>%Ln file in this folder</numerusform>
-            <numerusform>%Ln files in this folder</numerusform>
-        </translation>
+        <translation><numerusform>%Ln file in this folder</numerusform><numerusform>%Ln files in this folder</numerusform></translation>
     </message>
     <message>
         <source>Compare contents</source>
@@ -981,8 +946,8 @@
         <translation>You have %1.</translation>
     </message>
     <message>
-        <source>What&apos;s new</source>
-        <translation>What&apos;s new</translation>
+        <source>What's new</source>
+        <translation>What's new</translation>
     </message>
     <message>
         <source>Update now</source>

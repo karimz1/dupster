@@ -37,9 +37,14 @@ class UpdateError(Exception):
 
 
 class InstallKind(str, Enum):
-    STANDALONE = "standalone"  # a PyInstaller binary from the releases page
-    APPIMAGE = "appimage"
-    OTHER = "other"  # pip, pipx, Homebrew, source checkout ...
+    STANDALONE = "standalone"  # the terminal app binary from the releases page
+    GUI_PORTABLE = "gui-portable"  # the portable desktop app .exe
+    APPIMAGE = "appimage"  # the desktop app AppImage
+    OTHER = "other"  # pip, pipx, Homebrew, installer, .app, source checkout ...
+
+
+# Set by the packaged desktop app (tools/gui_entry.py) to say how it was shipped.
+PACKAGE_ENV = "DUPSTER_PACKAGE"
 
 
 @dataclass(frozen=True)
@@ -154,6 +159,16 @@ def install_kind(
     env = os.environ if env is None else env
     frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
     executable = executable or sys.executable
+    package = env.get(PACKAGE_ENV)
+    if package is not None:
+        # Desktop app: only the portable .exe and the AppImage replace
+        # themselves. The installer, the macOS .app and an unpacked folder
+        # open the release page instead.
+        if package == "appimage" and env.get("APPIMAGE"):
+            return InstallKind.APPIMAGE
+        if package == "portable" and frozen:
+            return InstallKind.GUI_PORTABLE
+        return InstallKind.OTHER
     if env.get("APPIMAGE"):
         return InstallKind.APPIMAGE
     if frozen and os.path.basename(executable).lower().startswith("dupster"):
@@ -167,7 +182,26 @@ def can_self_update(kind: InstallKind, system: Optional[str] = None) -> bool:
         return system == "linux"
     if kind is InstallKind.STANDALONE:
         return system in ("win32", "darwin", "linux")
+    if kind is InstallKind.GUI_PORTABLE:
+        return system == "win32"
     return False
+
+
+def update_asset(
+    kind: InstallKind, system: Optional[str] = None, machine: Optional[str] = None
+) -> Optional[str]:
+    """The release asset that replaces this install, as the build scripts name them."""
+    name = asset_name(system, machine)
+    if name is None:
+        return None
+    base = name.removesuffix(".exe")  # dupster-<os>-<arch>
+    if kind is InstallKind.STANDALONE:
+        return name
+    if kind is InstallKind.GUI_PORTABLE and base.startswith("dupster-windows-"):
+        return base.replace("dupster-", "dupster-gui-", 1) + ".exe"
+    if kind is InstallKind.APPIMAGE and base.startswith("dupster-linux-"):
+        return base.replace("dupster-", "dupster-gui-", 1) + ".AppImage"
+    return None
 
 
 def update_target(kind: InstallKind, env: Optional[dict] = None) -> str:

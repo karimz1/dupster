@@ -139,7 +139,9 @@ class Updater(QObject):
     def _asset(self) -> Optional[str]:
         if not up.can_self_update(self.kind, self.platform):
             return None
-        name = up.asset_name(self.platform)
+        name = up.update_asset(self.kind, self.platform)
+        if name is None:
+            return None
         if self._release is not None and name not in self._release.assets:
             return None
         return name

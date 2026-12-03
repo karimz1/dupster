@@ -60,7 +60,7 @@ Item {
             id: drop
             Layout.fillWidth: true
             Layout.topMargin: 26
-            Layout.preferredHeight: page.narrow ? 180 : 200
+            Layout.preferredHeight: Math.max(200, emptyState.implicitHeight + 44)
             elevated: true
             shadowStrength: 0.6
             color: dropArea.containsDrag ? Theme.accentSoft : Theme.surface
@@ -100,25 +100,26 @@ Item {
 
             // Empty state
             ColumnLayout {
+                id: emptyState
                 anchors.centerIn: parent
                 spacing: 0
                 visible: !page.hasFolder
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    width: 68; height: 68; radius: 22
+                    width: 60; height: 60; radius: 19
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0; color: "#38BDF8" }
                         GradientStop { position: 1; color: "#34D399" }
                     }
-                    Icon { anchors.centerIn: parent; name: "folder-search"; size: 32; color: "#06202B" }
+                    Icon { anchors.centerIn: parent; name: "folder-search"; size: 28; color: "#06202B" }
                 }
                 Text {
                     text: qsTr("Drop a folder here")
                     font.family: Theme.font; font.pixelSize: Theme.textXl; font.weight: Font.DemiBold
                     color: Theme.text
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 16
+                    Layout.topMargin: 12
                 }
                 Text {
                     text: qsTr("or pick one from your computer")
@@ -196,8 +197,8 @@ Item {
 
             Card {
                 Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 320
+                Layout.preferredWidth: 11
+                Layout.preferredHeight: 316
                 shadowStrength: 0.5
                 ColumnLayout {
                     anchors.fill: parent
@@ -259,7 +260,11 @@ Item {
                         spacing: 2
                         boundsBehavior: Flickable.StopAtBounds
                         model: backend.recentFolders
-                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                        ScrollBar.vertical: ScrollBar {
+                            objectName: "recentScrollBar"
+                            policy: recentList.contentHeight > recentList.height + 1
+                                    ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+                        }
                         delegate: Rectangle {
                             id: recentRow
                             required property var modelData
@@ -267,7 +272,7 @@ Item {
                             property string path: modelData.path
                             readonly property bool hovered: rowHover.hovered
                             width: recentList.width - 10
-                            height: 38
+                            height: 34
                             radius: 10
                             opacity: modelData.exists ? 1 : 0.55
                             color: hovered && modelData.exists ? Theme.surfaceHover : "transparent"
@@ -324,8 +329,8 @@ Item {
 
             Card {
                 Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: page.narrow ? implicitOptions.implicitHeight + 44 : 320
+                Layout.preferredWidth: 9
+                Layout.preferredHeight: page.narrow ? implicitOptions.implicitHeight + 44 : 316
                 shadowStrength: 0.5
                 ColumnLayout {
                     id: implicitOptions

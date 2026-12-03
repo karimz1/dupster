@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A new push cancels the run for the previous push of the same branch or pull
+# request; tags always run to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 # Use the Python 3.15 patch version pinned in .python-version.
 
 jobs:
@@ -137,7 +143,9 @@ jobs:
           import glob, zipfile
           names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
           for needed in ("dupster/ui/gui/qml/Main.qml", "dupster/ui/gui/qml/Dupster/qmldir",
-                         "dupster/ui/gui/assets/fonts/Inter-Regular.ttf", "dupster/ui/gui/assets/icons/trash-2.svg"):
+                         "dupster/ui/gui/assets/fonts/Inter-Regular.ttf", "dupster/ui/gui/assets/icons/trash-2.svg",
+                         "dupster/ui/gui/assets/fonts/DupsterSansSC-Regular.otf",
+                         "dupster/ui/gui/i18n/dupster_de.qm", "dupster/ui/gui/i18n/dupster_zh_CN.qm"):
               assert needed in names, needed
           print("wheel ok:", len(names), "files")
           PY

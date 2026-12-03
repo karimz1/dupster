@@ -68,8 +68,8 @@
         <translation>Jetzt prüfen</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>Ein Tool von &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</translation>
+        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
+        <translation>Ein Tool von &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -80,10 +80,7 @@
     </message>
     <message numerus="yes">
         <source>Group %1 of %2  ·  %Ln identical copies  ·  %3 each</source>
-        <translation>
-            <numerusform>Gruppe %1 von %2  ·  %Ln gleiche Kopie  ·  je %3</numerusform>
-            <numerusform>Gruppe %1 von %2  ·  %Ln gleiche Kopien  ·  je %3</numerusform>
-        </translation>
+        <translation><numerusform>Gruppe %1 von %2  ·  %Ln gleiche Kopie  ·  je %3</numerusform><numerusform>Gruppe %1 von %2  ·  %Ln gleiche Kopien  ·  je %3</numerusform></translation>
     </message>
     <message>
         <source>Dupster computed a SHA-256 fingerprint of every copy. The same fingerprint means the content is identical, byte for byte.
@@ -142,10 +139,7 @@
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
-        <translation>
-            <numerusform>%Ln Datei in den %1 verschieben?</numerusform>
-            <numerusform>%Ln Dateien in den %1 verschieben?</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei in den %1 verschieben?</numerusform><numerusform>%Ln Dateien in den %1 verschieben?</numerusform></translation>
     </message>
     <message>
         <source>One copy of every file is always kept, and you can get anything back from the %1 later.</source>
@@ -275,10 +269,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
-        <translation>
-            <numerusform>%Ln Datei konnte nicht gelöscht werden und liegt noch im Papierkorb.</numerusform>
-            <numerusform>%Ln Dateien konnten nicht gelöscht werden und liegen noch im Papierkorb.</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei konnte nicht gelöscht werden und liegt noch im Papierkorb.</numerusform><numerusform>%Ln Dateien konnten nicht gelöscht werden und liegen noch im Papierkorb.</numerusform></translation>
     </message>
 </context>
 <context>
@@ -289,17 +280,15 @@
     </message>
     <message numerus="yes">
         <source>All done! %Ln copies cleaned up</source>
-        <translation>
-            <numerusform>Fertig! %Ln Kopie aufgeräumt</numerusform>
-            <numerusform>Fertig! %Ln Kopien aufgeräumt</numerusform>
-        </translation>
+        <translation><numerusform>Fertig! %Ln Kopie aufgeräumt</numerusform><numerusform>Fertig! %Ln Kopien aufgeräumt</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) (%1) would be moved to the %2. Go back to make it real.</source>
-        <translation>
-            <numerusform>%Ln Datei (%1) würde in den %2 verschoben. Geh zurück, um es wirklich zu tun.</numerusform>
-            <numerusform>%Ln Dateien (%1) würden in den %2 verschoben. Geh zurück, um es wirklich zu tun.</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei (%1) würde in den %2 verschoben. Geh zurück, um es wirklich zu tun.</numerusform><numerusform>%Ln Dateien (%1) würden in den %2 verschoben. Geh zurück, um es wirklich zu tun.</numerusform></translation>
+    </message>
+    <message>
+        <source>One copy of every file is still where it was.</source>
+        <translation>Von jeder Datei liegt noch eine Kopie an ihrem Platz.</translation>
     </message>
     <message>
         <source>Changed your mind? You can restore them from the %1 at any time.</source>
@@ -311,10 +300,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) were skipped</source>
-        <translation>
-            <numerusform>%Ln Datei wurde übersprungen</numerusform>
-            <numerusform>%Ln Dateien wurden übersprungen</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei wurde übersprungen</numerusform><numerusform>%Ln Dateien wurden übersprungen</numerusform></translation>
     </message>
     <message>
         <source>Back to review</source>
@@ -333,13 +319,10 @@
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>
-        <translation>
-            <numerusform>%Ln Datei endgültig löschen?</numerusform>
-            <numerusform>%Ln Dateien endgültig löschen?</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei endgültig löschen?</numerusform><numerusform>%Ln Dateien endgültig löschen?</numerusform></translation>
     </message>
     <message>
-        <source>This frees up %1 right away. This can&apos;t be undone.</source>
+        <source>This frees up %1 right away. This can't be undone.</source>
         <translation>Dadurch werden sofort %1 frei. Das kann nicht rückgängig gemacht werden.</translation>
     </message>
     <message>
@@ -366,10 +349,7 @@
     <name>ListResults</name>
     <message numerus="yes">
         <source>%Ln identical copies  ·  %1 each</source>
-        <translation>
-            <numerusform>%Ln gleiche Kopie  ·  %1</numerusform>
-            <numerusform>%Ln gleiche Kopien  ·  je %1</numerusform>
-        </translation>
+        <translation><numerusform>%Ln gleiche Kopie  ·  %1</numerusform><numerusform>%Ln gleiche Kopien  ·  je %1</numerusform></translation>
     </message>
     <message>
         <source>Save %1</source>
@@ -451,8 +431,8 @@
         <translation>Dunkel</translation>
     </message>
     <message>
-        <source>A tool by &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</source>
-        <translation>Ein Tool von &lt;a href=&quot;author&quot;&gt;Karim Zouine&lt;/a&gt;</translation>
+        <source>A tool by &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</source>
+        <translation>Ein Tool von &lt;a href="author"&gt;Karim Zouine&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -570,10 +550,7 @@
     </message>
     <message numerus="yes">
         <source>We found %Ln file(s) with duplicates</source>
-        <translation>
-            <numerusform>%Ln Datei mit Duplikaten gefunden</numerusform>
-            <numerusform>%Ln Dateien mit Duplikaten gefunden</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei mit Duplikaten gefunden</numerusform><numerusform>%Ln Dateien mit Duplikaten gefunden</numerusform></translation>
     </message>
     <message>
         <source>No duplicates found</source>
@@ -581,10 +558,7 @@
     </message>
     <message numerus="yes">
         <source>In %1  ·  %Ln file(s) checked in %2</source>
-        <translation>
-            <numerusform>In %1  ·  %Ln Datei in %2 geprüft</numerusform>
-            <numerusform>In %1  ·  %Ln Dateien in %2 geprüft</numerusform>
-        </translation>
+        <translation><numerusform>In %1  ·  %Ln Datei in %2 geprüft</numerusform><numerusform>In %1  ·  %Ln Dateien in %2 geprüft</numerusform></translation>
     </message>
     <message>
         <source>Scan again</source>
@@ -624,10 +598,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s)</source>
-        <translation>
-            <numerusform>%Ln Datei</numerusform>
-            <numerusform>%Ln Dateien</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei</numerusform><numerusform>%Ln Dateien</numerusform></translation>
     </message>
     <message>
         <source>Search names and folders</source>
@@ -683,10 +654,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) selected  ·  %1 will be freed</source>
-        <translation>
-            <numerusform>%Ln Datei ausgewählt  ·  %1 werden frei</numerusform>
-            <numerusform>%Ln Dateien ausgewählt  ·  %1 werden frei</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei ausgewählt  ·  %1 werden frei</numerusform><numerusform>%Ln Dateien ausgewählt  ·  %1 werden frei</numerusform></translation>
     </message>
     <message>
         <source>No files selected</source>
@@ -737,10 +705,7 @@
     </message>
     <message numerus="yes">
         <source>%Ln file(s) in this folder</source>
-        <translation>
-            <numerusform>%Ln Datei in diesem Ordner</numerusform>
-            <numerusform>%Ln Dateien in diesem Ordner</numerusform>
-        </translation>
+        <translation><numerusform>%Ln Datei in diesem Ordner</numerusform><numerusform>%Ln Dateien in diesem Ordner</numerusform></translation>
     </message>
     <message>
         <source>Compare contents</source>
@@ -981,7 +946,7 @@
         <translation>Du hast %1.</translation>
     </message>
     <message>
-        <source>What&apos;s new</source>
+        <source>What's new</source>
         <translation>Was ist neu</translation>
     </message>
     <message>

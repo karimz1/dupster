@@ -12,57 +12,61 @@ Rectangle {
     signal freeRequested()
     readonly property string bin: backend.trashName
 
-    implicitHeight: row.implicitHeight + 28
+    implicitHeight: content.implicitHeight + 28
     radius: 14
     color: Theme.accentSoft
     border.width: 1
     border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
 
-    RowLayout {
-        id: row
+    ColumnLayout {
+        id: content
         anchors.fill: parent
         anchors.margins: 14
         anchors.leftMargin: 16
-        spacing: 14
-        Rectangle {
-            Layout.alignment: Qt.AlignTop
-            width: 34; height: 34; radius: 10
-            color: Theme.surface
-            Icon { anchors.centerIn: parent; name: "info"; size: 18; color: Theme.accent }
-        }
-        ColumnLayout {
+        spacing: 12
+        RowLayout {
             Layout.fillWidth: true
-            spacing: 3
-            Text {
-                objectName: "trashHintText"
-                Layout.fillWidth: true
-                text: hint.upcoming
-                      ? qsTr("%1 will go to your %2.").arg(backend.formatSize(hint.bytes)).arg(hint.bin)
-                      : qsTr("%1 are now in your %2.").arg(backend.formatSize(hint.bytes)).arg(hint.bin)
-                wrapMode: Text.WordWrap
-                font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                color: Theme.text
+            spacing: 14
+            Rectangle {
+                Layout.alignment: Qt.AlignTop
+                width: 34; height: 34; radius: 10
+                color: Theme.surface
+                Icon { anchors.centerIn: parent; name: "info"; size: 18; color: Theme.accent }
             }
-            Text {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: hint.upcoming
-                      ? qsTr("To actually free up the space, empty your %1 afterwards.").arg(hint.bin)
-                      : (hint.canFree ? qsTr("To actually free up the space, empty your %1, or free it up now. Only these copies are deleted.").arg(hint.bin)
-                                      : qsTr("To actually free up the space, empty your %1.").arg(hint.bin))
-                wrapMode: Text.WordWrap
-                font.family: Theme.font; font.pixelSize: Theme.textMd
-                lineHeight: 1.2
-                color: Theme.textMuted
+                spacing: 3
+                Text {
+                    objectName: "trashHintText"
+                    Layout.fillWidth: true
+                    text: hint.upcoming
+                          ? qsTr("%1 will go to your %2.").arg(backend.formatSize(hint.bytes)).arg(hint.bin)
+                          : qsTr("%1 are now in your %2.").arg(backend.formatSize(hint.bytes)).arg(hint.bin)
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                    color: Theme.text
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: hint.upcoming
+                          ? qsTr("To actually free up the space, empty your %1 afterwards.").arg(hint.bin)
+                          : (hint.canFree ? qsTr("To actually free up the space, empty your %1, or free it up now. Only these copies are deleted.").arg(hint.bin)
+                                          : qsTr("To actually free up the space, empty your %1.").arg(hint.bin))
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.font; font.pixelSize: Theme.textMd
+                    lineHeight: 1.2
+                    color: Theme.textMuted
+                }
             }
         }
-        ColumnLayout {
+        Flow {
             visible: hint.showButton
-            Layout.alignment: Qt.AlignVCenter
+            Layout.fillWidth: true
+            Layout.leftMargin: 48
             spacing: 8
             AppButton {
                 objectName: "freeUpSpaceButton"
                 visible: hint.canFree
-                Layout.fillWidth: true
                 variant: "danger"
                 iconName: "hard-drive"
                 enabled: !hint.busy
@@ -71,7 +75,6 @@ Rectangle {
             }
             AppButton {
                 objectName: "openTrashButton"
-                Layout.fillWidth: true
                 variant: hint.canFree ? "ghost" : "secondary"
                 iconName: "trash-2"
                 text: qsTr("Open %1").arg(hint.bin)

@@ -55,7 +55,7 @@ def read_version() -> str:
     raise SystemExit("Could not read __version__ from src/dupster/__init__.py")
 
 
-def windows_version_file() -> Path:
+def windows_version_file(original_filename: str = "", description: str = "") -> Path:
     import tomllib
 
     with (ROOT / "pyproject.toml").open("rb") as config:
@@ -68,9 +68,9 @@ def windows_version_file() -> Path:
     numeric_version = (major, minor, patch, 0)
     properties = {
         "CompanyName": project["authors"][0]["name"],
-        "FileDescription": project["description"],
+        "FileDescription": description or project["description"],
         "FileVersion": version,
-        "OriginalFilename": target_name(),
+        "OriginalFilename": original_filename or target_name(),
         "ProductName": "Dupster",
         "ProductVersion": version,
         "Comments": project["urls"]["Homepage"],
@@ -79,7 +79,7 @@ def windows_version_file() -> Path:
         f"        StringStruct({key!r}, {value!r})" for key, value in properties.items()
     )
     WORK.mkdir(parents=True, exist_ok=True)
-    resource = WORK / "windows-version.txt"
+    resource = WORK / f"windows-version-{(original_filename or 'cli').split('.')[0]}.txt"
     resource.write_text(
         f"""VSVersionInfo(
     ffi=FixedFileInfo(filevers={numeric_version!r}, prodvers={numeric_version!r},
@@ -129,7 +129,7 @@ def build() -> Path:
         command.extend(
             [
                 "--icon",
-                str(ROOT / "images" / "dupster.ico"),
+                str(ROOT / "packaging" / "icons" / "dupster.ico"),
                 "--version-file",
                 str(windows_version_file()),
             ]

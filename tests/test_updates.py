@@ -92,6 +92,29 @@ def test_install_kind_detection():
     assert not up.can_self_update(up.InstallKind.OTHER, "darwin")
 
 
+def test_desktop_app_packages_update_with_their_own_asset():
+    def kind(package, **env):
+        return up.install_kind(
+            frozen=True, executable="Dupster", env={"DUPSTER_PACKAGE": package, **env}
+        )
+
+    portable = kind("portable")
+    assert portable is up.InstallKind.GUI_PORTABLE
+    assert up.update_asset(portable, "win32", "AMD64") == "dupster-gui-windows-amd64.exe"
+    assert up.update_asset(portable, "win32", "ARM64") == "dupster-gui-windows-arm64.exe"
+    assert up.can_self_update(portable, "win32")
+
+    appimage = kind("appimage", APPIMAGE="/home/me/Dupster.AppImage")
+    assert appimage is up.InstallKind.APPIMAGE
+    assert up.update_asset(appimage, "linux", "aarch64") == "dupster-gui-linux-arm64.AppImage"
+
+    # Installed with the setup, or the macOS .app: never swap in a terminal binary.
+    for package in ("installed", "app", "folder"):
+        assert kind(package) is up.InstallKind.OTHER
+    assert up.update_asset(up.InstallKind.OTHER, "darwin", "arm64") is None
+    assert up.update_asset(up.InstallKind.STANDALONE, "darwin", "arm64") == "dupster-darwin-arm64"
+
+
 class FakeNet:
     def __init__(self, routes):
         self.routes = routes

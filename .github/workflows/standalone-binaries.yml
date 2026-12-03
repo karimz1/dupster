@@ -1,11 +1,12 @@
 name: Standalone Binaries and Release
 
-# Builds one PyInstaller executable per OS and CPU architecture.
-# - On a version tag the binaries are attached to the GitHub Release.
-# - On a manual run or a pull request that touches the packaging they are only
-#   uploaded as workflow artifacts, so the packaging can be tested without
-#   cutting a release. (GitHub only offers manual runs for workflows that
-#   exist on the default branch.)
+# Builds the standalone apps for every OS and CPU architecture:
+# - the terminal app (dupster-<os>-<arch>[.exe]), one file with Python inside,
+# - the desktop app: a portable .exe and an installer on Windows, a .dmg on
+#   macOS and an AppImage on Linux, each with Python, Qt and fonts inside.
+# Every pull request builds and smoke tests them on clean runners and uploads
+# them as workflow artifacts (kept for 3 days). On a version tag they are also
+# attached to the GitHub Release.
 on:
   push:
     tags:
@@ -13,20 +14,16 @@ on:
       - "v*.*.*-*"
   pull_request:
     branches: [main]
-    paths:
-      - ".github/workflows/standalone-binaries.yml"
-      - ".python-version"
-      - "build.ps1"
-      - "build.sh"
-      - "tools/build_binary.py"
-      - "tools/pyinstaller_entry.py"
-      - "images/dupster.ico"
-      - "pyproject.toml"
-      - "uv.lock"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels the run for the previous push; release
+# tags always run to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 # The Python version used to freeze the binaries lives in .python-version.
 
@@ -93,7 +90,189 @@ jobs:
           name: ${{ env.ASSET_NAME }}
           path: dist/${{ env.ASSET_NAME }}
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
+
+      - name: Summary
+        shell: bash
+        run: |
+          size=$(du -h "dist/$ASSET_NAME" | cut -f1)
+          {
+            echo "| File | What | Size |"
+            echo "| --- | --- | ---: |"
+            echo "| \`$ASSET_NAME\` | terminal app | $size |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  gui:
+    name: Desktop app ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # PySide6 needs glibc 2.34+ on x86_64 and 2.39+ on arm64.
+          - target: linux-amd64
+            runner: ubuntu-22.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: darwin-amd64
+            runner: macos-15-intel
+          - target: darwin-arm64
+            runner: macos-latest
+          - target: windows-amd64
+            runner: windows-latest
+          - target: windows-arm64
+            runner: windows-11-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Install the libraries Qt's X11 support needs, so they get bundled
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 \
+            libdbus-1-3 libglib2.0-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxcb-shape0 libxcb-randr0 \
+            libxcb-xfixes0 libxcb-sync1 libxcb-xinerama0 libxcb-util1 file
+
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and
+              -not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) {
+            choco install nsis -y --no-progress
+          }
+          'C:\Program Files (x86)\NSIS' | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Build and smoke test
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pip install uv
+          PY="$(python -c 'import sys; print(sys.executable)')"
+          uv sync --frozen --inexact --python "$PY" --extra gui
+          if [ "$RUNNER_OS" = "Windows" ]; then VPY=.venv/Scripts/python.exe; else VPY=.venv/bin/python; fi
+          uv pip install --python "$VPY" pyinstaller
+          "$VPY" tools/build_gui.py
+
+      - name: Upload desktop app as workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dupster-gui-${{ matrix.target }}
+          path: dist/gui/*
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Summary
+        shell: bash
+        run: |
+          echo "| File | What | Size |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- | ---: |" >> "$GITHUB_STEP_SUMMARY"
+          for f in dist/gui/*; do
+            case "$f" in
+              *setup*) kind="desktop app installer" ;;
+              *.exe) kind="desktop app, portable" ;;
+              *) kind="desktop app" ;;
+            esac
+            echo "| \`$(basename "$f")\` | $kind | $(du -h "$f" | cut -f1) |" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  gui-smoke:
+    name: Clean machine test ${{ matrix.target }}
+    needs: gui
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: darwin-amd64
+            runner: macos-15-intel
+          - target: darwin-arm64
+            runner: macos-latest
+          - target: windows-amd64
+            runner: windows-latest
+          - target: windows-arm64
+            runner: windows-11-arm
+    # No Python, no pip, no Qt: only the downloaded app.
+    steps:
+      - name: Checkout the smoke test scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging
+          sparse-checkout-cone-mode: true
+
+      - name: Download the desktop app
+        uses: actions/download-artifact@v8
+        with:
+          name: dupster-gui-${{ matrix.target }}
+          path: app
+
+      - name: Start the app (Linux and macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash packaging/smoke-gui.sh app/dupster-gui-*
+
+      - name: Start the portable app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem app/dupster-gui-*.exe).FullName
+          foreach ($a in @('--version', '--self-test')) {
+            $env:QT_QPA_PLATFORM = 'offscreen'
+            $p = Start-Process $exe -ArgumentList $a -Wait -PassThru -NoNewWindow `
+              -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+            $text = (Get-Content out.txt -Raw) + (Get-Content err.txt -Raw)
+            Write-Host "+ $(Split-Path $exe -Leaf) $a`n$text"
+            if ($p.ExitCode -ne 0) { throw "$a exited with $($p.ExitCode)" }
+          }
+          if ($text -notmatch 'self-test passed') { throw 'self-test did not pass' }
+
+      - name: Install, check and uninstall (Windows, just for me)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName
+
+      - name: Install, check and uninstall (Windows, for everyone)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -AllUsers
+
+  artifacts:
+    name: List artifacts
+    needs: [build, gui, gui-smoke]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Write the artifact list to the run summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "## Downloads for this pull request"
+            echo ""
+            echo "Builds: ${{ needs.build.result }} · desktop app: ${{ needs.gui.result }} · clean machine tests: ${{ needs.gui-smoke.result }}"
+            echo ""
+            echo "| Artifact | Size | Expires (UTC) |"
+            echo "| --- | ---: | --- |"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
+              --jq '.artifacts | sort_by(.name)[] | "| [\(.name)](https://github.com/'"$GITHUB_REPOSITORY"'/actions/runs/'"$GITHUB_RUN_ID"'/artifacts/\(.id)) | \(.size_in_bytes / 1048576 | floor) MB | \(.expires_at) |"'
+            echo ""
+            echo "Artifacts are kept for 3 days. Windows: \`dupster-setup-*\` installs Dupster, \`dupster-gui-*.exe\` runs without installing. macOS: open the .dmg and drag Dupster to Applications. Linux: \`chmod +x\` the AppImage and run it."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   test:
     name: Run Tests
@@ -120,7 +299,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release with binaries
-    needs: [build, test]
+    needs: [build, gui, gui-smoke, test]
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
     concurrency:
       group: dupster-release-${{ github.ref }}
@@ -141,12 +320,17 @@ jobs:
         working-directory: assets
         run: |
           shopt -s nullglob
-          binaries=(dupster-*)
+          binaries=(dupster-linux-* dupster-darwin-* dupster-windows-*)
           if [ "${#binaries[@]}" -ne 6 ]; then
-            echo "Expected six standalone binaries, found ${#binaries[@]}."
+            echo "Expected six terminal app binaries, found ${#binaries[@]}."
             exit 1
           fi
-          sha256sum "${binaries[@]}" > SHA256SUMS.txt
+          desktop=(dupster-gui-* dupster-setup-*)
+          if [ "${#desktop[@]}" -ne 8 ]; then
+            echo "Expected eight desktop app files (6 apps + 2 installers), found ${#desktop[@]}."
+            exit 1
+          fi
+          sha256sum "${binaries[@]}" "${desktop[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Extract version from tag
