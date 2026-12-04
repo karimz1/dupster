@@ -1,35 +1,30 @@
 # Contributing to Dupster
 
-First off, thanks for even looking at this file!
+Thanks for taking the time to contribute.
 
-Dupster is a personal project I started because I wanted a better way to handle duplicates over SSH. I’m definitely not an expert in high-performance file scanning, so if you see something that could be done better, I’d love to improve it with you.
+Dupster started as a personal tool for handling duplicate files over SSH and grew into a cross-platform desktop and terminal app. Suggestions, bug reports, translations, and pull requests are all welcome.
 
-## How you can help
+Please note that this project follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-The staged scanner (size, then inode, then partial hashes, then SHA-256) and per-drive read
-scheduling are in place now. Things I’m still thinking about:
+## Areas Where Help Is Welcome
 
-- **Hardlink awareness:** Marking groups that are hardlinks, since deleting those frees nothing.
-- **A hash cache on disk:** Right now hashes only survive for the lifetime of the session.
-- **Physical block ordering:** Reading in `FIEMAP` order on Linux rather than inode order.
-- **UI/UX:** Tweaks to the Textual interface to make it even smoother.
-- **Bug Fixes:** Especially if you're testing on different Linux distros, Windows, or spinning disks.
+The staged scanner (size, inode, partial hashes, full SHA-256) and per-drive scheduling are already in place. Areas that could still use work:
 
-If you change the scanner, note that `tests/test_scanner_staged.py` compares it against a
-brute-force reference over randomly generated adversarial trees. That is the test that matters.
-`tools/benchmark.py` will tell you whether a change actually helped.
+- **Hardlink awareness:** Clearly flagging groups made of hardlinks, since removing them does not free disk space.
+- **Persistent hash cache:** Caching hashes across sessions so repeated scans of large archives stay fast.
+- **Physical block ordering:** Reading files in `FIEMAP` order on Linux instead of inode order.
+- **Desktop & TUI polish:** Layout fixes, keyboard navigation improvements, and translations (`en`, `de`, `zh_CN`).
+- **Bug fixes:** Especially on different Linux distributions, Windows setups, or spinning hard drives.
 
-## Simple Workflow
+If you change the scanner, keep in mind that [tests/test_scanner_staged.py](tests/test_scanner_staged.py) verifies the staged pipeline against a brute-force reference over randomized adversarial directory trees. Run `tools/benchmark.py` to check whether performance changes actually help.
 
-1. **Fork & Clone:** Grab the code and set it up locally.
-2. **Play around:** Use `python tools/generate_dupes.py` to create a safe testing environment so you don't accidentally delete your own files while coding.
-3. **Run Tests:** I use `pytest` to make sure I haven't broken the core logic.
-4. **Open a PR:** Don't worry about making it perfect. Just describe what you changed and why.
+## Getting Started
 
-## Philosophy
+1. **Fork and clone** the repository.
+2. **Set up the environment and run tests** — see [DEVELOPMENT.md](DEVELOPMENT.md) for `uv`, `pytest`, build scripts, and translation commands.
+3. **Create safe test data** using `python tools/generate_dupes.py` so you do not test against personal files.
+4. **Open a pull request** describing what you changed and why.
 
-I want to keep this tool **simple** and **visual**. If you have a huge new feature idea, maybe open an Issue first just so we can chat about it!
+If you have a large feature in mind, open an issue first so we can discuss the approach before you invest a lot of time.
 
-If you contribute, please add your name to the **Authors** section in the PR. I’d be happy to have you as a co-author on the project.
-
-**Thanks for helping me make this little tool better!**
+For security issues, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
