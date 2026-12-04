@@ -9,7 +9,6 @@ Flickable {
     readonly property int moveFailedCount: r.failedCount || 0
     readonly property int purgeFailedCount: r.purgeFailedCount || 0
     readonly property bool hasSkipped: moveFailedCount > 0 || purgeFailedCount > 0
-    readonly property bool canOpenPurgeTrash: purgeFailedCount > 0 && backend.canOpenRecycleBin
     contentWidth: width
     contentHeight: Math.max(height, doneCard.height + 32)
     clip: true
@@ -160,24 +159,12 @@ Flickable {
                             }
                         }
                     }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        AppButton {
-                            objectName: "cleanupDetailsButton"
-                            variant: "secondary"
-                            iconName: "list"
-                            text: qsTr("Show details")
-                            onClicked: cleanupDetails.open()
-                        }
-                        AppButton {
-                            objectName: "purgeOpenTrashButton"
-                            visible: page.canOpenPurgeTrash
-                            variant: "secondary"
-                            iconName: "trash-2"
-                            text: qsTr("Open Recycle Bin")
-                            onClicked: backend.openTrash()
-                        }
+                    AppButton {
+                        objectName: "cleanupDetailsButton"
+                        variant: "secondary"
+                        iconName: "list"
+                        text: qsTr("Show details")
+                        onClicked: cleanupDetails.open()
                     }
                 }
             }
@@ -254,5 +241,8 @@ Flickable {
 
     RemovalSummaryDialog { id: summary; objectName: "removalSummary" }
     FreeSpaceDialog { id: freeDialog; objectName: "freeSpaceDialog" }
-    CleanupDetailsDialog { id: cleanupDetails; showRecycleBinHelp: page.canOpenPurgeTrash }
+    CleanupDetailsDialog {
+        id: cleanupDetails
+        showRecycleBinAction: page.purgeFailedCount > 0 && backend.canOpenRecycleBin
+    }
 }

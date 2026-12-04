@@ -104,9 +104,9 @@ LangString ScopeSub ${LANG_SIMPCHINESE} "只为你安装，或为这台电脑上
 LangString ScopeMineText ${LANG_ENGLISH} "Just for me (recommended, no admin rights needed)"
 LangString ScopeMineText ${LANG_GERMAN} "Nur für mich (empfohlen, keine Administratorrechte nötig)"
 LangString ScopeMineText ${LANG_SIMPCHINESE} "仅为我安装（推荐，无需管理员权限）"
-LangString ScopeAllText ${LANG_ENGLISH} "For everyone on this PC (needs admin rights)"
-LangString ScopeAllText ${LANG_GERMAN} "Für alle auf diesem PC (Administratorrechte nötig)"
-LangString ScopeAllText ${LANG_SIMPCHINESE} "为这台电脑上的所有人安装（需要管理员权限）"
+LangString ScopeAllText ${LANG_ENGLISH} "For everyone on this PC (may require admin rights)"
+LangString ScopeAllText ${LANG_GERMAN} "Für alle auf diesem PC (kann Adminrechte erfordern)"
+LangString ScopeAllText ${LANG_SIMPCHINESE} "为这台电脑上的所有人安装（可能需要管理员权限）"
 LangString NeedAdmin ${LANG_ENGLISH} "Installing for everyone needs admin rights."
 LangString NeedAdmin ${LANG_GERMAN} "Für die Installation für alle sind Administratorrechte nötig."
 LangString NeedAdmin ${LANG_SIMPCHINESE} "为所有人安装需要管理员权限。"
@@ -333,7 +333,7 @@ Section "$(SecMenuName)" SecMenu
     SW_SHOWNORMAL "" "$(Description)"
 SectionEnd
 
-Section /o "$(SecDesktopName)" SecDesktop
+Section "$(SecDesktopName)" SecDesktop
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\Dupster.exe" "" "$INSTDIR\Dupster.exe" 0 \
     SW_SHOWNORMAL "" "$(Description)"
 SectionEnd

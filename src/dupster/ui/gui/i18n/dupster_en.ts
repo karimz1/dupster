@@ -141,6 +141,10 @@
 <context>
     <name>CleanupDetailsDialog</name>
     <message>
+        <source>Open Recycle Bin</source>
+        <translation>Open Recycle Bin</translation>
+    </message>
+    <message>
         <source>Skipped items</source>
         <translation>Skipped items</translation>
     </message>
@@ -459,10 +463,6 @@
     <message>
         <source>Show details</source>
         <translation>Show details</translation>
-    </message>
-    <message>
-        <source>Open Recycle Bin</source>
-        <translation>Open Recycle Bin</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) stayed in the %1: </source>

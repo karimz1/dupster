@@ -3,6 +3,20 @@ param([switch]$Installer)
 
 $ErrorActionPreference = 'Stop'
 
+if ($Installer) {
+    $outputDirectory = Join-Path $PSScriptRoot 'dist\gui'
+    $buildScript = 'tools/build_gui.py'
+    $nameOption = '--names'
+    $buildOptions = @('--require-installer')
+    $buildFailure = 'The Dupster installer build or desktop smoke test failed.'
+} else {
+    $outputDirectory = Join-Path $PSScriptRoot 'dist'
+    $buildScript = 'tools/build_binary.py'
+    $nameOption = '--name-only'
+    $buildOptions = @()
+    $buildFailure = 'The Dupster build or smoke test failed.'
+}
+
 $uv = Get-Command uv.exe -ErrorAction SilentlyContinue
 if ($uv) {
     $uvPath = $uv.Source
@@ -23,13 +37,32 @@ try {
     & $uvPath pip install --python .venv/Scripts/python.exe pyinstaller
     if ($LASTEXITCODE -ne 0) { throw 'Could not install PyInstaller.' }
 
-    if ($Installer) {
-        & $uvPath run --no-sync python tools/build_gui.py --require-installer
-        if ($LASTEXITCODE -ne 0) { throw 'The Dupster installer build or desktop smoke test failed.' }
-    } else {
-        & $uvPath run --no-sync python tools/build_binary.py
-        if ($LASTEXITCODE -ne 0) { throw 'The Dupster build or smoke test failed.' }
+    if (Test-Path -LiteralPath $outputDirectory -PathType Container) {
+        $outputNames = & $uvPath run --no-sync python $buildScript $nameOption
+        if ($LASTEXITCODE -ne 0 -or -not $outputNames) { throw 'Could not determine the build output names.' }
+
+        foreach ($name in $outputNames) {
+            if ($name -notmatch '^dupster-[a-z0-9-]+\.exe$') { throw "Unexpected build output name: $name" }
+            $outputPath = Join-Path $outputDirectory $name
+            if (Test-Path -LiteralPath $outputPath -PathType Leaf) {
+                Write-Host "Removing previous build: $outputPath"
+                Remove-Item -LiteralPath $outputPath -Force
+            }
+        }
     }
+
+    & $uvPath run --no-sync python $buildScript @buildOptions
+    if ($LASTEXITCODE -ne 0) { throw $buildFailure }
 } finally {
     Pop-Location
 }
+
+Write-Host "Build output: $outputDirectory"
+if ([Environment]::UserInteractive -and -not $env:CI) {
+    try {
+        Invoke-Item -LiteralPath $outputDirectory
+    } catch {
+        Write-Warning "Could not open the build output in Explorer: $($_.Exception.Message)"
+    }
+}
+Write-Host 'Done.'

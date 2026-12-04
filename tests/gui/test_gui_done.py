@@ -232,14 +232,8 @@ def test_purge_shows_skipped_folders_and_offers_recycle_bin_when_available(
     )
     assert find(window, "cleanupProblem") is None
     assert find(window, "purgeTrashHelp") is None
-    button = find(window, "purgeOpenTrashButton")
+    assert find(window, "purgeOpenTrashButton") is None
     assert desktop.trash_opened == 0
-    if explorer:
-        assert button.property("text") == "Open Recycle Bin"
-        click(window, button)
-        assert desktop.trash_opened == 1
-    else:
-        assert button is None
 
     click(window, find(window, "cleanupDetailsButton"))
     qtbot.waitUntil(lambda: find(window, "cleanupDetailsDialog") is not None)
@@ -250,10 +244,14 @@ def test_purge_shows_skipped_folders_and_offers_recycle_bin_when_available(
         "Downloads  —  the system denied access",
     }
     help_text = find(window, "purgeTrashHelp")
+    button = find(window, "purgeOpenTrashButton")
     if explorer:
         assert "permanently delete everything in it" in help_text.property("text")
+        assert button.property("text") == "Open Recycle Bin"
+        click(window, button)
+        assert desktop.trash_opened == 1
     else:
-        assert help_text is None
+        assert help_text is None and button is None
     click(window, find(window, "closeCleanupDetailsButton"))
     qtbot.waitUntil(lambda: find(window, "cleanupDetailsDialog") is None)
     assert all(os.path.isdir(path) for path in denied)

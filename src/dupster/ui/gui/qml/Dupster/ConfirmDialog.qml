@@ -6,7 +6,9 @@ Popup {
     id: dialog
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: 560
+    width: Math.min(560, parent ? parent.width - 32 : 560)
+    height: Math.min(bodyScroll.contentHeight + footer.implicitHeight,
+                     parent ? parent.height - 32 : bodyScroll.contentHeight + footer.implicitHeight)
     modal: true
     focus: true
     padding: 0
@@ -28,9 +30,15 @@ Popup {
 
     contentItem: ColumnLayout {
         spacing: 0
-        Item {
+        Flickable {
+            id: bodyScroll
             Layout.fillWidth: true
-            implicitHeight: body.implicitHeight + 56
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: body.implicitHeight + 56
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: AppScrollBar {}
             ColumnLayout {
                 id: body
                 anchors.left: parent.left
@@ -45,6 +53,8 @@ Popup {
                 }
                 Text {
                     Layout.topMargin: 18
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     text: qsTr("Move %Ln file(s) to the %1?", "", backend.markedCount).arg(backend.trashName)
                     font.family: Theme.font; font.pixelSize: Theme.textXl; font.weight: Font.Bold
                     color: Theme.text
@@ -156,6 +166,7 @@ Popup {
             }
         }
         Rectangle {
+            id: footer
             Layout.fillWidth: true
             implicitHeight: 76
             color: Theme.surfaceAlt

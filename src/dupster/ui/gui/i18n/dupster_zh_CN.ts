@@ -140,6 +140,10 @@
 <context>
     <name>CleanupDetailsDialog</name>
     <message>
+        <source>Open Recycle Bin</source>
+        <translation>打开回收站</translation>
+    </message>
+    <message>
         <source>Skipped items</source>
         <translation>已跳过的项目</translation>
     </message>
@@ -446,10 +450,6 @@
     <message>
         <source>Show details</source>
         <translation>查看详情</translation>
-    </message>
-    <message>
-        <source>Open Recycle Bin</source>
-        <translation>打开回收站</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) stayed in the %1: </source>

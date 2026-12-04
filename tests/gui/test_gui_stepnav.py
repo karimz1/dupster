@@ -3,10 +3,12 @@
 import os
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QWindow
+from PySide6.QtGui import QFontMetrics, QWindow
 from PySide6.QtTest import QTest
 
-from .helpers import click, find, pump
+from dupster.ui.gui.controller import ScanWorker
+
+from .helpers import click, find, find_all, pump
 
 
 def _scan(qtbot, window, controller):
@@ -226,6 +228,88 @@ def test_start_button_is_visible_without_scrolling(qtbot, make_ui, library):
     assert warnings == []
 
 
+def test_scan_replaces_folder_view_and_cancel_is_reachable(make_ui, library, monkeypatch):
+    root, _ = library
+    monkeypatch.setattr(ScanWorker, "start", lambda worker: None)
+    controller, window, warnings = make_ui(root)
+    window.resize(800, 480)
+    pump(150)
+
+    click(window, find(window, "startScanButton"))
+    assert controller.page == "scan"
+    assert not find(window, "pageStack").property("busy")
+    assert find(window, "startScanButton") is None
+    scroller = find(window, "scanScroller")
+    assert find(window, "scanScrollBar").property("needed")
+    scroller.setProperty("contentY", scroller.property("contentHeight") - scroller.height())
+    pump(100)
+    cancel = find(window, "cancelScanButton")
+    assert _inside_window(window, cancel)
+    click(window, cancel)
+    assert controller.page == "start"
+    assert find(window, "scanScroller") is None
+    assert warnings == []
+
+
+def test_empty_review_fits_a_small_window(qtbot, make_ui, tmp_path):
+    (tmp_path / "unique.txt").write_text("no duplicate", encoding="utf-8")
+    controller, window, warnings = make_ui(tmp_path)
+    controller.setLanguage("de")
+    window.resize(800, 480)
+    pump(150)
+    _scan(qtbot, window, controller)
+
+    assert controller.groupCount == 0
+    for name in ("resultsTitle", "scanAgainButton", "changeFiltersButton", "resultsEmptyState"):
+        assert _inside_window(window, find(window, name)), name
+    for name in ("resultPreviewPane", "resultsActionBar", "searchBox", "statLabel"):
+        assert find(window, name) is None
+    assert warnings == []
+
+
+def test_small_review_keeps_actions_in_view_and_scrolls_to_preview(qtbot, make_ui, library):
+    root, _ = library
+    controller, window, warnings = make_ui(root)
+    controller.setLanguage("de")
+    window.resize(800, 480)
+    pump(150)
+    _scan(qtbot, window, controller)
+
+    scroller = find(window, "resultsScroller")
+    assert find(window, "resultsScrollBar").property("needed")
+    for width, height in ((1024, 600), (800, 480)):
+        window.resize(width, height)
+        pump(150)
+        for name in ("statLabel", "statValue", "statCaption"):
+            labels = find_all(window, name)
+            assert len(labels) == 4
+            for label in labels:
+                assert label.property("contentWidth") <= label.width() + 1, (width, name)
+                assert label.property("contentHeight") <= label.height() + 1, (width, name)
+    search = find(window, "searchBox")
+    font = QFontMetrics(search.property("font"))
+    prompt_width = font.horizontalAdvance(search.property("placeholderText"))
+    input_width = search.width() - search.property("leftPadding") - search.property("rightPadding")
+    assert prompt_width <= input_width
+    action_bar = find(window, "resultsActionBar")
+    remove_button = find(window, "moveToTrashButton")
+    assert _inside_window(window, action_bar) and _inside_window(window, remove_button)
+
+    scroller.setProperty("contentY", scroller.property("contentHeight") - scroller.height())
+    pump(150)
+    preview_button = find(window, "previewMarkButton")
+    assert _inside_window(window, preview_button)
+    preview_bottom = preview_button.mapToScene(QPointF(0, preview_button.height())).y()
+    assert preview_bottom <= action_bar.mapToScene(QPointF(0, 0)).y()
+    assert _inside_window(window, remove_button)
+
+    assert remove_button.property("enabled")
+    click(window, remove_button)
+    qtbot.waitUntil(lambda: find(window, "confirmDialog", visible_only=False).property("opened"))
+    assert _inside_window(window, find(window, "confirmMoveButton"))
+    assert warnings == []
+
+
 def test_window_opens_maximized_and_remembers_its_state(qtbot, make_ui, library, settings):
     root, _ = library
     settings.remove("window/maximized")  # a first start
@@ -235,9 +319,9 @@ def test_window_opens_maximized_and_remembers_its_state(qtbot, make_ui, library,
     assert window.visibility() == QWindow.Visibility.Maximized
     assert window.visibility() != QWindow.Visibility.FullScreen
 
-    controller.rememberWindow(False, 1100, 720)
+    controller.rememberWindow(False, 1100, 480)
     assert not controller.startMaximized
-    assert (controller.windowSize.width(), controller.windowSize.height()) == (1100, 720)
+    assert (controller.windowSize.width(), controller.windowSize.height()) == (1100, 480)
     controller.rememberWindow(True, 1100, 720)
     assert controller.startMaximized
     assert warnings == []

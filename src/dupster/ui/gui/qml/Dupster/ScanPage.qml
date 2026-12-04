@@ -1,16 +1,25 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Item {
+Flickable {
     id: page
+    objectName: "scanScroller"
     readonly property string stage: backend.scanStage
     readonly property int stageIndex: stage === "walk" ? 0 : (stage === "compare" ? 1 : 2)
+    readonly property bool compact: height < 560
+    contentWidth: width
+    contentHeight: Math.max(height, card.height + safetyHint.height + 54)
+    boundsBehavior: Flickable.StopAtBounds
+    clip: true
+    ScrollBar.vertical: AppScrollBar { objectName: "scanScrollBar" }
 
     Card {
         id: card
-        width: 640
+        width: Math.min(640, page.width - 48)
         height: content.implicitHeight + 72
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (page.contentHeight - height - safetyHint.height - 22) / 2
         radius: Theme.radiusXl
 
         ColumnLayout {
@@ -23,8 +32,8 @@ Item {
 
             Item {
                 Layout.alignment: Qt.AlignHCenter
-                implicitWidth: 196
-                implicitHeight: 196
+                implicitWidth: page.compact ? 132 : 196
+                implicitHeight: implicitWidth
                 ProgressRing {
                     anchors.fill: parent
                     indeterminate: page.stage === "walk"
@@ -52,8 +61,10 @@ Item {
             }
 
             Text {
-                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
                 Layout.topMargin: 26
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
                 text: page.stage === "walk" ? qsTr("Looking for files…")
                      : page.stage === "compare" ? qsTr("Comparing file contents…")
                      : qsTr("Almost done, preparing your results…")
@@ -62,6 +73,7 @@ Item {
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
                 Layout.topMargin: 6
                 Layout.maximumWidth: 520
                 text: page.stage === "walk" ? backend.currentDir
@@ -150,6 +162,7 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 AppButton {
+                    objectName: "cancelScanButton"
                     variant: "secondary"
                     text: qsTr("Cancel")
                     iconName: "x"
@@ -160,13 +173,17 @@ Item {
     }
 
     RowLayout {
+        id: safetyHint
         anchors.top: card.bottom
         anchors.topMargin: 22
         anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(implicitWidth, card.width)
         spacing: 8
         Icon { name: "lock"; size: 15; color: Theme.textSubtle }
         Text {
             text: qsTr("Dupster only reads your files while scanning. Nothing is changed.")
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
             font.family: Theme.font; font.pixelSize: Theme.textMd
             color: Theme.textSubtle
         }

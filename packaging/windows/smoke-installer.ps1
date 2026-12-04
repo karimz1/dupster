@@ -18,7 +18,8 @@ $uninstallKey = "$root\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dupst
 $menuKey = "$root\Software\Classes\Directory\shell\Dupster"
 $bgKey = "$root\Software\Classes\Directory\Background\shell\Dupster"
 $startMenu = if ($AllUsers) { [Environment]::GetFolderPath('CommonPrograms') } else { [Environment]::GetFolderPath('Programs') }
-$shortcut = Join-Path $startMenu 'Dupster.lnk'
+$desktop = if ($AllUsers) { [Environment]::GetFolderPath('CommonDesktopDirectory') } else { [Environment]::GetFolderPath('DesktopDirectory') }
+$shortcuts = @((Join-Path $startMenu 'Dupster.lnk'), (Join-Path $desktop 'Dupster.lnk'))
 
 $installArgs = if ($AllUsers) { '/S /ALLUSERS' } else { '/S' }
 $r = Run (Resolve-Path $Setup).Path $installArgs
@@ -28,7 +29,6 @@ if ($r.Code -ne 0) { Fail "Installer exited with $($r.Code)" }
 foreach ($f in @('Dupster.exe', 'Uninstall.exe', '_internal')) {
     if (-not (Test-Path (Join-Path $dir $f))) { Fail "Missing $f in $dir" }
 }
-if (-not (Test-Path $shortcut)) { Fail "Missing Start Menu shortcut $shortcut" }
 
 # Add/Remove Programs
 $entry = Get-ItemProperty $uninstallKey
@@ -52,11 +52,15 @@ foreach ($key in @($menuKey, $bgKey)) {
     Write-Host "Context menu: '$label' -> $command"
 }
 
-# Uninstaller registered, shortcut points at the installed exe
+# Uninstaller registered, shortcuts point at the installed exe
 if (-not (Test-Path (($entry.UninstallString -replace '"', '') -replace ' /ALLUSERS', ''))) { Fail "UninstallString points nowhere: $($entry.UninstallString)" }
-$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-if ($lnk.TargetPath -ne (Join-Path $dir 'Dupster.exe')) { Fail "Start Menu shortcut points to $($lnk.TargetPath)" }
-Write-Host "Start Menu shortcut -> $($lnk.TargetPath)"
+$shell = New-Object -ComObject WScript.Shell
+foreach ($shortcut in $shortcuts) {
+    if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { Fail "Missing shortcut $shortcut" }
+    $lnk = $shell.CreateShortcut($shortcut)
+    if ($lnk.TargetPath -ne (Join-Path $dir 'Dupster.exe')) { Fail "Shortcut $shortcut points to $($lnk.TargetPath)" }
+    Write-Host "$shortcut -> $($lnk.TargetPath)"
+}
 
 # The installed app runs and scans, started the way the context menu starts it
 $exe = Join-Path $dir 'Dupster.exe'
@@ -82,5 +86,7 @@ if (Test-Path $dir) { Get-ChildItem -Recurse $dir | Select-Object -First 20 | Ou
 foreach ($key in @($uninstallKey, $menuKey, $bgKey, "$root\Software\Dupster")) {
     if (Test-Path $key) { Fail "$key still exists after uninstall" }
 }
-if (Test-Path $shortcut) { Fail 'Start Menu shortcut still exists' }
+foreach ($shortcut in $shortcuts) {
+    if (Test-Path -LiteralPath $shortcut) { Fail "Shortcut $shortcut still exists" }
+}
 Write-Host 'Installer smoke test passed: install, registry, context menu, app start, uninstall and cleanup.'

@@ -5,7 +5,7 @@ import QtQuick.Layouts
 Popup {
     id: dialog
     objectName: "cleanupDetailsDialog"
-    property bool showRecycleBinHelp: false
+    property bool showRecycleBinAction: false
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(720, parent ? parent.width - 48 : 720)
@@ -109,14 +109,25 @@ Popup {
             }
         }
 
-        Text {
-            objectName: "purgeTrashHelp"
-            visible: dialog.showRecycleBinHelp
+        ColumnLayout {
+            visible: dialog.showRecycleBinAction
             Layout.fillWidth: true
-            text: qsTr("Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.")
-            font.family: Theme.font; font.pixelSize: Theme.textMd
-            color: Theme.textMuted
-            wrapMode: Text.WordWrap
+            spacing: 8
+            Text {
+                objectName: "purgeTrashHelp"
+                Layout.fillWidth: true
+                text: qsTr("Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.")
+                font.family: Theme.font; font.pixelSize: Theme.textMd
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+            }
+            AppButton {
+                objectName: "purgeOpenTrashButton"
+                variant: "secondary"
+                iconName: "trash-2"
+                text: qsTr("Open Recycle Bin")
+                onClicked: backend.openTrash()
+            }
         }
     }
 }

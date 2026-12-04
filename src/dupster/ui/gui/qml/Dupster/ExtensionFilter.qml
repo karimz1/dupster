@@ -56,16 +56,21 @@ Button {
 
     Popup {
         id: menu
-        y: {
+        property bool opensAbove: false
+        property real maxMenuHeight: 260
+        onAboutToShow: {
             const overlay = Overlay.overlay
-            if (filter.parent && overlay) {
-                const bottom = filter.parent.mapToItem(overlay, filter.x, filter.y + filter.height).y
-                if (bottom + height + margins + 6 > overlay.height) return -height - 6
-            }
-            return filter.height + 6
+            if (!overlay) return
+            const top = filter.mapToItem(overlay, 0, 0).y
+            const above = Math.max(0, top - margins - 6)
+            const below = Math.max(0, overlay.height - top - filter.height - margins - 6)
+            const preferred = Math.min(options.count * 36 + topPadding + bottomPadding, 260)
+            opensAbove = below < preferred && above > below
+            maxMenuHeight = opensAbove ? above : below
         }
+        y: opensAbove ? -height - 6 : filter.height + 6
         width: Math.max(filter.width, 180)
-        height: Math.min(options.count * 36 + topPadding + bottomPadding, 260)
+        height: Math.min(options.count * 36 + topPadding + bottomPadding, 260, maxMenuHeight)
         padding: 6
         margins: 8
         focus: true

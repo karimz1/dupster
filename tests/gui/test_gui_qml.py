@@ -43,10 +43,17 @@ def test_icon_provider_tints_icons(qapp):
 
 
 def test_self_test_opens_the_window_and_exits_cleanly(qapp, capsys):
+    from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer
+
     from dupster.ui.gui.app import run_app
 
     assert run_app(self_test=True) == 0
     assert "self-test passed" in capsys.readouterr().out
+    # Self-test teardown must not leave a stray Quit event that aborts later QEventLoops.
+    QCoreApplication.processEvents()
+    loop = QEventLoop()
+    QTimer.singleShot(20, lambda: loop.exit(42))
+    assert loop.exec() == 42
 
 
 def test_self_test_scans_a_folder_and_checks_the_groups(qapp, capsys, tmp_path, monkeypatch):

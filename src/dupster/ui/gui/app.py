@@ -167,7 +167,10 @@ def run_app(
             if not problems:
                 print(f"Dupster {__version__} self-test passed ({QGuiApplication.platformName()})")
             result["code"] = 1 if problems else 0
-            app.quit()
+            # Exit the event loop directly instead of app.quit(): quit() closes
+            # the window while quitOnLastWindowClosed is active, queueing a second
+            # Quit event that outlives app.exec() and breaks later QEventLoops.
+            app.exit(result["code"])
 
         def scanned(started: float) -> None:
             if controller.page != "results":

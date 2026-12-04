@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 Card {
@@ -7,11 +8,24 @@ Card {
     readonly property bool has: p.path !== undefined
     shadowStrength: 0.5
 
-    ColumnLayout {
+    Flickable {
+        id: previewScroll
         anchors.fill: parent
         anchors.margins: 16
-        spacing: 12
         visible: pane.has
+        contentWidth: width
+        contentHeight: Math.max(height, previewContent.implicitHeight)
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: AppScrollBar {}
+    }
+
+    ColumnLayout {
+        id: previewContent
+        parent: previewScroll.contentItem
+        width: previewScroll.width - 12
+        height: previewScroll.contentHeight
+        spacing: 12
 
         Rectangle {
             objectName: "panePreview"
@@ -105,6 +119,7 @@ Card {
             Layout.fillWidth: true
             spacing: 8
             AppButton {
+                objectName: "previewMarkButton"
                 Layout.fillWidth: true
                 enabled: !!pane.p.canMark
                 variant: pane.p.marked ? "soft" : "secondary"
