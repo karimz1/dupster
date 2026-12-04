@@ -312,7 +312,7 @@ Section "!$(SecAppName)" SecApp
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "Comments" "$(Description)"
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "URLInfoAbout" "${URL}"
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "HelpLink" "${URL}"
-  WriteRegStr SHCTX "${UNINSTALL_KEY}" "URLUpdateInfo" "${URL}"
+  WriteRegStr SHCTX "${UNINSTALL_KEY}" "URLUpdateInfo" "https://${WEBSITE_HOST}/download"
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   ${If} $AllUsers == 1
     WriteRegStr SHCTX "${UNINSTALL_KEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\" /ALLUSERS"
