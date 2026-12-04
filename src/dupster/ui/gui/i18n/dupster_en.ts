@@ -442,6 +442,25 @@
     </message>
 </context>
 <context>
+    <name>ExtensionFilter</name>
+    <message>
+        <source>No extension</source>
+        <translation>No extension</translation>
+    </message>
+    <message>
+        <source>All extensions</source>
+        <translation>All extensions</translation>
+    </message>
+    <message>
+        <source>Custom · %1</source>
+        <translation>Custom · %1</translation>
+    </message>
+    <message>
+        <source>Extensions</source>
+        <translation>Extensions</translation>
+    </message>
+</context>
+<context>
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>

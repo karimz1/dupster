@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from PySide6.QtCore import QAbstractListModel, QByteArray, QModelIndex, Qt, QUrl
+from PySide6.QtCore import Property, QAbstractListModel, QByteArray, QModelIndex, Qt, QUrl, Signal
 
 from dupster.domain.filetypes import FileKind, file_kind
 from dupster.ui.gui.previews import preview_kind, thumb_url
@@ -72,6 +72,10 @@ def file_url(path: str) -> str:
     return QUrl.fromLocalFile(path).toString()
 
 
+def _extension(path: str) -> str:
+    return os.path.splitext(path)[1].lower()
+
+
 ROLE_NAMES = [
     "groupIndex",
     "title",
@@ -94,14 +98,18 @@ SORTS = ("size", "count", "name")
 class GroupModel(QAbstractListModel):
     """Visible duplicate groups. Marks live in a shared set owned by the controller."""
 
+    extensionsChanged = Signal()
+
     def __init__(self, marked: set, parent=None):
         super().__init__(parent)
         self._marked = marked
         self.date_fn = format_date
         self._groups: list[GuiGroup] = []
         self._visible: list[GuiGroup] = []
+        self._extensions: list[str] = []
         self._text = ""
         self._kind = "all"
+        self._extension: str | None = None
         self._sort = "size"
 
     # -- Qt model API -----------------------------------------------------
@@ -130,9 +138,9 @@ class GroupModel(QAbstractListModel):
         if role == ROLES["reclaimable"]:
             return float(g.reclaimable)
         if role == ROLES["markedCount"]:
-            return sum(1 for f in g.files if f.path in self._marked)
+            return sum(1 for f in g.files if self.is_marked(f.path))
         if role == ROLES["markedBytes"]:
-            return float(sum(g.size for f in g.files if f.path in self._marked))
+            return float(sum(g.size for f in g.files if self.is_marked(f.path)))
         if role == ROLES["files"]:
             return self.file_dicts(g)
         if role == ROLES["thumbUrl"]:
@@ -158,7 +166,8 @@ class GroupModel(QAbstractListModel):
                 "previewKind": f.preview,
                 "size": float(f.size),
                 "modified": self.date_fn(f.mtime),
-                "marked": f.path in self._marked,
+                "marked": self.is_marked(f.path),
+                "canMark": self.can_mark(f.path),
                 "isImage": f.preview == "image",
                 "kind": g.kind.value,
                 "isNewest": len(g.files) > 1 and f.mtime == newest and newest != oldest,
@@ -176,21 +185,39 @@ class GroupModel(QAbstractListModel):
     def visible(self) -> list:
         return self._visible
 
+    @Property("QStringList", notify=extensionsChanged)
+    def extensions(self) -> list[str]:
+        return self._extensions
+
     def set_groups(self, groups: list) -> None:
         self._groups = list(groups)
         self._rebuild()
+        extensions = sorted({_extension(f.path) for g in self._groups for f in g.files})
+        if extensions != self._extensions:
+            self._extensions = extensions
+            self.extensionsChanged.emit()
 
-    def set_filter(self, text: str, kind: str) -> None:
+    def set_filter(self, text: str, kind: str, extension: str | None = None) -> None:
         self._text = text.strip().lower()
         self._kind = kind or "all"
+        self._extension = extension
         self._rebuild()
+
+    def can_mark(self, path: str) -> bool:
+        return self._extension is None or _extension(path) == self._extension
+
+    def is_marked(self, path: str) -> bool:
+        return path in self._marked and self.can_mark(path)
 
     def set_sort(self, sort: str) -> None:
         self._sort = sort if sort in SORTS else "size"
         self._rebuild()
 
     def _accepts(self, g: GuiGroup) -> bool:
-        if self._kind != "all" and g.kind.value != self._kind:
+        if self._extension is not None:
+            if not any(self.can_mark(f.path) for f in g.files):
+                return False
+        elif self._kind != "all" and g.kind.value != self._kind:
             return False
         if self._text and not any(self._text in f.path.lower() for f in g.files):
             return False
@@ -226,8 +253,7 @@ class GroupModel(QAbstractListModel):
             g.files = [f for f in g.files if f.path not in removed]
             if len(g.files) > 1:
                 kept.append(g)
-        self._groups = kept
-        self._rebuild()
+        self.set_groups(kept)
 
     def kind_counts(self) -> dict:
         counts = {"all": len(self._groups)}

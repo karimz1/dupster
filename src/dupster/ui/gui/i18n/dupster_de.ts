@@ -442,6 +442,25 @@
     </message>
 </context>
 <context>
+    <name>ExtensionFilter</name>
+    <message>
+        <source>No extension</source>
+        <translation>Ohne Dateiendung</translation>
+    </message>
+    <message>
+        <source>All extensions</source>
+        <translation>Alle Dateiendungen</translation>
+    </message>
+    <message>
+        <source>Custom · %1</source>
+        <translation>Benutzerdefiniert · %1</translation>
+    </message>
+    <message>
+        <source>Extensions</source>
+        <translation>Dateiendungen</translation>
+    </message>
+</context>
+<context>
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>

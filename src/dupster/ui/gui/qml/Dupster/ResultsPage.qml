@@ -213,47 +213,53 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-            SearchBox {
-                id: search
-                objectName: "searchBox"
-                Layout.preferredWidth: 250
-                placeholderText: qsTr("Search names and folders")
-                Component.onCompleted: text = backend.filterText
-                onTextEdited: backend.setFilterText(text)
-                onTextChanged: if (text === "" && backend.filterText !== "") backend.setFilterText("")
-                // Follow outside changes (e.g. a new scan) without a binding loop while typing.
-                Connections {
-                    target: backend
-                    function onViewChanged() {
-                        if (search.text !== backend.filterText) search.text = backend.filterText
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+                SearchBox {
+                    id: search
+                    objectName: "searchBox"
+                    width: 230
+                    placeholderText: qsTr("Search names and folders")
+                    Component.onCompleted: text = backend.filterText
+                    onTextEdited: backend.setFilterText(text)
+                    onTextChanged: if (text === "" && backend.filterText !== "") backend.setFilterText("")
+                    // Follow outside changes (e.g. a new scan) without a binding loop while typing.
+                    Connections {
+                        target: backend
+                        function onViewChanged() {
+                            if (search.text !== backend.filterText) search.text = backend.filterText
+                        }
                     }
                 }
-            }
-            Repeater {
-                model: [
-                    { value: "all", label: qsTr("All"), icon: "" },
-                    { value: "image", label: qsTr("Photos"), icon: "image" },
-                    { value: "video", label: qsTr("Videos"), icon: "film" },
-                    { value: "audio", label: qsTr("Music"), icon: "music" },
-                    { value: "document", label: qsTr("Docs"), icon: "file-text" },
-                    { value: "archive", label: qsTr("Archives"), icon: "archive" },
-                    { value: "other", label: qsTr("Other"), icon: "file" }
-                ]
-                delegate: Chip {
-                    required property var modelData
-                    objectName: "filter_" + modelData.value
-                    visible: modelData.value === "all" || (backend.kindCounts[modelData.value] || 0) > 0
-                    label: modelData.label
-                    iconName: modelData.icon
-                    iconColor: Theme.kindColor(modelData.value)
-                    count: backend.kindCounts[modelData.value] || 0
-                    selected: backend.filterKind === modelData.value
-                    onClicked: backend.setFilterKind(modelData.value)
+                Repeater {
+                    model: [
+                        { value: "all", label: qsTr("All"), icon: "" },
+                        { value: "image", label: qsTr("Photos"), icon: "image" },
+                        { value: "video", label: qsTr("Videos"), icon: "film" },
+                        { value: "audio", label: qsTr("Music"), icon: "music" },
+                        { value: "document", label: qsTr("Docs"), icon: "file-text" },
+                        { value: "archive", label: qsTr("Archives"), icon: "archive" },
+                        { value: "other", label: qsTr("Other"), icon: "file" }
+                    ]
+                    delegate: Chip {
+                        required property var modelData
+                        objectName: "filter_" + modelData.value
+                        visible: modelData.value === "all" || backend.filterKind === modelData.value
+                                 || (backend.kindCounts[modelData.value] || 0) > 0
+                        label: modelData.label
+                        iconName: modelData.icon
+                        iconColor: Theme.kindColor(modelData.value)
+                        count: backend.kindCounts[modelData.value] || 0
+                        selected: backend.filterKind === modelData.value
+                        onClicked: backend.setFilterKind(modelData.value)
+                    }
                 }
+                ExtensionFilter { }
             }
-            Item { Layout.fillWidth: true }
             AppButton {
                 id: sortButton
+                Layout.alignment: Qt.AlignTop
                 variant: "ghost"
                 text: page.sortLabel(backend.sortMode)
                 iconName: "list"
@@ -271,6 +277,7 @@ Item {
             }
             Segmented {
                 objectName: "viewMode"
+                Layout.alignment: Qt.AlignTop
                 value: backend.viewMode
                 model: [
                     { value: "list", label: qsTr("List"), icon: "list" },

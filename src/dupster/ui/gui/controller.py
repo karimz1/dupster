@@ -357,6 +357,7 @@ class Controller(QObject):
         self._scan_seconds = 0.0
         self._filter_text = ""
         self._filter_kind = "all"
+        self._filter_extension: str | None = None
         self._sort = "size"
         self._view = "list"
         self._current_group = 0
@@ -858,8 +859,10 @@ class Controller(QObject):
     # --------------------------------------------------------------- results
     def load_groups(self, groups: list) -> None:
         self._marked.clear()
-        self._filter_text, self._filter_kind = "", "all"
-        self._model.set_filter("", "all")
+        self._filter_text = ""
+        self._filter_kind = self._scanned_setup[1] if self._scanned_setup else "all"
+        self._filter_extension = None
+        self._model.set_filter("", self._filter_kind)
         self._model.set_groups(groups)
         self._rule = DEFAULT_RULE.value
         self._apply_rule(DEFAULT_RULE)
@@ -900,13 +903,13 @@ class Controller(QObject):
 
     @Property(int, notify=resultsChanged)
     def markedCount(self) -> int:  # noqa: N802
-        return len(self._marked)
+        if self._filter_extension is None:
+            return len(self._marked)
+        return sum(1 for path in self._marked if self._model.can_mark(path))
 
     @Property(float, notify=resultsChanged)
     def markedBytes(self) -> float:  # noqa: N802
-        return float(
-            sum(g.size for g in self._model.groups for f in g.files if f.path in self._marked)
-        )
+        return float(sum(g.size for g, _ in self._marked_files()))
 
     @Property("QVariantMap", notify=resultsChanged)
     def kindCounts(self) -> dict:  # noqa: N802
@@ -932,7 +935,11 @@ class Controller(QObject):
 
     @Property(str, notify=viewChanged)
     def filterKind(self) -> str:  # noqa: N802
-        return self._filter_kind
+        return "custom" if self._filter_extension is not None else self._filter_kind
+
+    @Property(str, notify=viewChanged)
+    def filterExtension(self) -> str:  # noqa: N802
+        return "all" if self._filter_extension is None else self._filter_extension
 
     @Property(str, notify=viewChanged)
     def sortMode(self) -> str:  # noqa: N802
@@ -946,6 +953,14 @@ class Controller(QObject):
     @Slot(str)
     def setFilterKind(self, kind: str) -> None:  # noqa: N802
         self._filter_kind = kind
+        self._filter_extension = None
+        self._refilter()
+
+    @Slot(str)
+    def setFilterExtension(self, extension: str) -> None:  # noqa: N802
+        if extension != "all" and extension not in self._model.extensions:
+            return
+        self._filter_extension = None if extension == "all" else extension
         self._refilter()
 
     @Slot(str)
@@ -956,14 +971,24 @@ class Controller(QObject):
         self.selectionChanged.emit()
 
     def _refilter(self) -> None:
-        self._model.set_filter(self._filter_text, self._filter_kind)
-        visible = self._model.visible
-        if visible and all(g.index != self._current_group for g in visible):
-            self._current_group = visible[0].index
-            self._current_path = visible[0].files[0].path
+        self._model.set_filter(self._filter_text, self._filter_kind, self._filter_extension)
+        if not self._model.can_mark(self._current_path):
+            self._current_path = ""
+        self._sync_visible_selection()
         self.viewChanged.emit()
         self.resultsChanged.emit()
         self.selectionChanged.emit()
+
+    def _sync_visible_selection(self) -> None:
+        visible = self._model.visible
+        if not visible:
+            self._current_group, self._current_path = 0, ""
+            return
+        group = next((g for g in visible if g.index == self._current_group), visible[0])
+        self._current_group = group.index
+        if all(f.path != self._current_path for f in group.files):
+            file = next((f for f in group.files if self._model.can_mark(f.path)), group.files[0])
+            self._current_path = file.path
 
     # marks -------------------------------------------------------------------
     def _group(self, index: int) -> Optional[GuiGroup]:
@@ -989,7 +1014,7 @@ class Controller(QObject):
     @Slot(str)
     def toggleMark(self, path: str) -> None:  # noqa: N802
         group = self._group_of(path)
-        if group is None:
+        if group is None or not self._model.can_mark(path):
             return
         if path in self._marked:
             self._marked.discard(path)
@@ -1005,12 +1030,12 @@ class Controller(QObject):
     @Slot(str)
     def keepOnly(self, path: str) -> None:  # noqa: N802
         group = self._group_of(path)
-        if group is None:
+        if group is None or not self._model.can_mark(path):
             return
         for f in group.files:
             if f.path == path:
                 self._marked.discard(f.path)
-            else:
+            elif self._model.can_mark(f.path):
                 self._marked.add(f.path)
         self._rule = ""
         self._marks_changed(group)
@@ -1021,7 +1046,8 @@ class Controller(QObject):
         if group is None:
             return
         for f in group.files:
-            self._marked.discard(f.path)
+            if self._model.can_mark(f.path):
+                self._marked.discard(f.path)
         self._rule = ""
         self._marks_changed(group)
 
@@ -1098,7 +1124,8 @@ class Controller(QObject):
             "modified": self._format_date(f.mtime),
             "kind": group.kind.value,
             "isImage": f.preview == "image",
-            "marked": f.path in self._marked,
+            "marked": self._model.is_marked(f.path),
+            "canMark": self._model.can_mark(f.path),
             "copies": len(group.files),
             "dimensions": "",
         }
@@ -1160,21 +1187,28 @@ class Controller(QObject):
             self.toast.emit(self.tr("The folder could not be opened."), "error")
 
     # --------------------------------------------------------------- removal
+    def _marked_files(self):
+        for g in self._model.groups:
+            for f in g.files:
+                if self._model.is_marked(f.path):
+                    yield g, f
+
     def _plan(self) -> list:
+        marked = self._marked
+        if self._filter_extension is not None:
+            marked = {path for path in marked if self._model.can_mark(path)}
         return plan_from_marks(
             ((g.index, [f.path for f in g.files], g.size) for g in self._model.groups),
-            self._marked,
+            marked,
         )
 
     @Property("QVariantList", notify=resultsChanged)
     def markedPreview(self) -> list:  # noqa: N802
         out = []
-        for g in self._model.groups:
-            for f in g.files:
-                if f.path in self._marked:
-                    out.append({"name": f.name, "folder": self.prettyPath(f.folder)})
-                    if len(out) >= 4:
-                        return out
+        for _, f in self._marked_files():
+            out.append({"name": f.name, "folder": self.prettyPath(f.folder)})
+            if len(out) >= 4:
+                break
         return out
 
     @Property(bool, notify=removalChanged)
@@ -1250,12 +1284,7 @@ class Controller(QObject):
             removed = set(report.removed)
             self._marked.difference_update(removed)
             self._model.drop_paths(removed)
-            visible = self._model.visible
-            if visible and all(g.index != self._current_group for g in visible):
-                self._current_group = visible[0].index
-                self._current_path = visible[0].files[0].path
-            elif not visible:
-                self._current_group, self._current_path = 0, ""
+            self._sync_visible_selection()
             self.resultsChanged.emit()
             self.selectionChanged.emit()
         self.removalChanged.emit()

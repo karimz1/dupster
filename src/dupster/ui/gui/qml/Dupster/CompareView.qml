@@ -144,6 +144,7 @@ Item {
                     Segmented {
                         Layout.fillWidth: true
                         compact: true
+                        enabled: fileCard.modelData.canMark
                         value: fileCard.marked ? "trash" : "keep"
                         model: [
                             { value: "keep", label: qsTr("Keep"), icon: "check" },
@@ -246,6 +247,7 @@ Item {
                     }
                     AppButton {
                         Layout.fillWidth: true
+                        enabled: fileCard.modelData.canMark
                         variant: "secondary"
                         text: qsTr("Keep only this one")
                         iconName: "circle-check"

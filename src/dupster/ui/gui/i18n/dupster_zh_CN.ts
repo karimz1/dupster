@@ -432,6 +432,25 @@
     </message>
 </context>
 <context>
+    <name>ExtensionFilter</name>
+    <message>
+        <source>No extension</source>
+        <translation>无扩展名</translation>
+    </message>
+    <message>
+        <source>All extensions</source>
+        <translation>所有扩展名</translation>
+    </message>
+    <message>
+        <source>Custom · %1</source>
+        <translation>自定义 · %1</translation>
+    </message>
+    <message>
+        <source>Extensions</source>
+        <translation>扩展名</translation>
+    </message>
+</context>
+<context>
     <name>FreeSpaceDialog</name>
     <message numerus="yes">
         <source>Delete %Ln file(s) for good?</source>

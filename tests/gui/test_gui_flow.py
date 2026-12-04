@@ -165,6 +165,62 @@ def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
     assert warnings == []
 
 
+def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, desktop):
+    root = tmp_path / "photos"
+    png = _png("#38bdf8")
+    _write(root / "original.png", png, 1_000_000)
+    png_copy = _write(root / "copy.PNG", png, 2_000_000)
+    mixed_copy = _write(root / "renamed.psd", png, 3_000_000)
+    for extension, data in (
+        ("tiff", _png("#f97316", size=(90, 60))),
+        ("psd", _png("#16a34a", size=(150, 100))),
+        ("mp4", b"video" * 1000),
+    ):
+        _write(root / f"original.{extension}", data, 1_000_000)
+        _write(root / f"copy.{extension}", data, 2_000_000)
+    _write(root / "unique.gif", b"unique image", 1_000_000)
+
+    controller, window, warnings = make_ui(root)
+    click(window, find(window, "kindTile_image"))
+    _scan(qtbot, window, controller)
+    assert controller.groupCount == controller.visibleGroupCount == 3
+    assert find(window, "filter_image").property("selected")
+    assert controller.markedCount == 4
+
+    filter_box = find(window, "extensionFilter")
+    click(window, filter_box)
+    for extension in ("png", "psd", "tiff"):
+        assert find(window, f"extensionOption_.{extension}") is not None
+    for extension in ("PNG", "mp4", "gif"):
+        assert find(window, f"extensionOption_.{extension}") is None
+    click(window, find(window, "extensionOption_.png"))
+    assert filter_box.property("displayText") == "Custom · .png"
+    assert not find(window, "filter_image").property("selected")
+    assert controller.appliedSetup["kind"] == "image"
+    assert controller.visibleGroupCount == 1
+    assert controller.markedCount == 1
+    assert controller.markedPreview[0]["name"] == "copy.PNG"
+    assert not next(f for f in controller.currentFiles if f["path"] == mixed_copy)["canMark"]
+
+    click(window, filter_box)
+    click(window, find(window, "extensionOption_all"))
+    assert find(window, "filter_image").property("selected")
+    assert controller.visibleGroupCount == 3
+    assert controller.markedCount == 4
+
+    window.resize(800, 600)
+    pump(200)
+    click(window, filter_box)
+    click(window, find(window, "extensionOption_.png"))
+    click(window, find(window, "moveToTrashButton"))
+    pump(300)
+    click(window, find(window, "confirmMoveButton"))
+    qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
+    assert desktop.trashed == [png_copy]
+    assert Path(mixed_copy).is_file()
+    assert warnings == []
+
+
 def test_free_up_space_falls_back_to_open_trash_when_locations_are_unknown(
     qtbot, make_ui, demo, desktop
 ):
