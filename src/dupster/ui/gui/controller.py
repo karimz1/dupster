@@ -1315,7 +1315,7 @@ class Controller(QObject):
             "restoredCount": len(restore.restored) if restore else 0,
             "restoredFolders": len(restore.restored_folders) if restore else 0,
             "restoreFailed": [
-                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._undo_reason(why)}
+                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._trash_reason(why)}
                 for p, why in (restore.failed if restore else [])[:20]
             ],
             "restoreFailedCount": len(restore.failed) if restore else 0,
@@ -1333,6 +1333,11 @@ class Controller(QObject):
             "purgedBytes": float(self._purge.bytes_freed) if self._purge else 0.0,
             "purgedCount": len(self._purge.removed) if self._purge else 0,
             "purgedFolders": len(self._purge.removed_folders) if self._purge else 0,
+            "purgeFailed": [
+                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._trash_reason(why)}
+                for p, why in (self._purge.failed if self._purge else [])[:3]
+            ],
+            "purgeFailedCount": len(self._purge.failed) if self._purge else 0,
         }
 
     # ------------------------------------------------------ free up space
@@ -1376,7 +1381,8 @@ class Controller(QObject):
         self._purger = None
         self._purge = report
         gone = set(report.removed) | set(report.removed_folders)
-        self._trashed = [t for t in self._trashed if t.original not in gone]
+        no_longer_trashed = gone.union(report.missing)
+        self._trashed = [t for t in self._trashed if t.original not in no_longer_trashed]
         purged = []
         for entry in self._log:
             if entry.path in gone:
@@ -1384,15 +1390,6 @@ class Controller(QObject):
                 purged.append(entry)
         self._write_history(purged)
         self.removalChanged.emit()
-        if report.failed:
-            self.toast.emit(
-                self.tr(
-                    "%Ln file(s) could not be deleted and are still in the Trash.",
-                    "",
-                    len(report.failed),
-                ),
-                "error",
-            )
 
     # ---------------------------------------------------------------- undo
     @Property(bool, notify=removalChanged)
@@ -1409,8 +1406,8 @@ class Controller(QObject):
     def restoring(self) -> bool:
         return self._restoring
 
-    def _undo_reason(self, why: str) -> str:
-        """The core's reasons for a file that could not be put back, translated."""
+    def _trash_reason(self, why: str) -> str:
+        """Translate the known reasons for a skipped Trash operation."""
         known = {
             "A file with this name is already there.": self.tr(
                 "a file with this name is already there"
@@ -1420,6 +1417,9 @@ class Controller(QObject):
                 "%1", self.trashName
             ),
             "This file is not in the Trash.": self.tr("no longer in the %1").replace(
+                "%1", self.trashName
+            ),
+            "This folder is not in the Trash.": self.tr("no longer in the %1").replace(
                 "%1", self.trashName
             ),
             "This folder is no longer in the Trash.": self.tr("no longer in the %1").replace(
@@ -1432,6 +1432,7 @@ class Controller(QObject):
                 "changed in the meantime"
             ),
             "This is not a regular file any more.": self.tr("changed in the meantime"),
+            "This is not a folder any more.": self.tr("changed in the meantime"),
         }
         return known.get(why, why)
 

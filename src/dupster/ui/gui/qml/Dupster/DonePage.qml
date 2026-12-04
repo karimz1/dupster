@@ -5,6 +5,7 @@ Item {
     id: page
     readonly property var r: backend.lastReport
     readonly property bool undone: !!r.undone
+    readonly property int skippedCount: (r.failedCount || 0) + (r.purgeFailedCount || 0)
 
     Card {
         width: Math.min(700, page.width - 48)
@@ -110,7 +111,8 @@ Item {
             }
 
             Rectangle {
-                visible: (page.r.failedCount || 0) > 0
+                objectName: "cleanupProblems"
+                visible: page.skippedCount > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 22
                 radius: 12
@@ -125,20 +127,23 @@ Item {
                         spacing: 8
                         Icon { name: "triangle-alert"; size: 16; color: Theme.warning }
                         Text {
-                            text: qsTr("%Ln file(s) were skipped", "", page.r.failedCount || 0)
+                            text: qsTr("%Ln file(s) were skipped", "", page.skippedCount)
                             font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
                             color: Theme.text
                         }
                     }
                     Repeater {
-                        model: (page.r.failed || []).slice(0, 3)
+                        model: (page.r.purgeFailed || []).concat(page.r.failed || []).slice(0, 3)
                         delegate: Text {
                             required property var modelData
+                            objectName: "cleanupProblem"
                             Layout.fillWidth: true
                             text: modelData.name + "  —  " + modelData.reason
                             font.family: Theme.font; font.pixelSize: Theme.textMd
                             color: Theme.textMuted
-                            elide: Text.ElideMiddle
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                         }
                     }
                 }

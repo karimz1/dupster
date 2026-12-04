@@ -168,6 +168,28 @@ def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
     assert warnings == []
 
 
+def test_purge_shows_why_a_copy_was_skipped(qtbot, make_ui, demo, desktop):
+    root, _ = demo
+    controller, window, warnings = make_ui(root)
+    _scan(qtbot, window, controller)
+    controller.removeMarked()
+    qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
+    missing, changed = desktop.locations[:2]
+    os.remove(missing)
+    with open(changed, "ab") as file:
+        file.write(b"changed after trashing")
+
+    controller.freeUpSpace()
+    qtbot.waitUntil(lambda: controller.lastReport.get("purged"), timeout=20_000)
+    reason = find(window, "cleanupProblem").property("text")
+    assert reason == f"{os.path.basename(desktop.trashed[1])}  —  changed in the meantime"
+    assert controller.lastReport["purgeFailedCount"] == 1
+    assert controller.lastReport["purgedCount"] == len(desktop.locations) - 2
+    assert controller.trashedCount == 1
+    assert os.path.exists(changed)
+    assert warnings == []
+
+
 def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, desktop):
     root = tmp_path / "photos"
     png = _png("#38bdf8")
