@@ -139,6 +139,29 @@
     </message>
 </context>
 <context>
+    <name>CleanupDetailsDialog</name>
+    <message>
+        <source>Skipped items</source>
+        <translation>Übersprungene Einträge</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Permanent deletion</source>
+        <translation>Endgültig löschen</translation>
+    </message>
+    <message>
+        <source>Move to %1</source>
+        <translation>In den %1 verschieben</translation>
+    </message>
+    <message>
+        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
+        <translation>Öffne den Papierkorb und prüfe die verbliebenen Einträge. Mit „Papierkorb leeren“ löschst du alle darin enthaltenen Dateien und Ordner endgültig.</translation>
+    </message>
+</context>
+<context>
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
@@ -434,8 +457,8 @@
         </translation>
     </message>
     <message>
-        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
-        <translation>Öffne den Papierkorb und prüfe die verbliebenen Einträge. Mit „Papierkorb leeren“ löschst du alle darin enthaltenen Dateien und Ordner endgültig.</translation>
+        <source>Show details</source>
+        <translation>Details anzeigen</translation>
     </message>
     <message>
         <source>Open Recycle Bin</source>

@@ -9,6 +9,7 @@ Flickable {
     readonly property int moveFailedCount: r.failedCount || 0
     readonly property int purgeFailedCount: r.purgeFailedCount || 0
     readonly property bool hasSkipped: moveFailedCount > 0 || purgeFailedCount > 0
+    readonly property bool canOpenPurgeTrash: purgeFailedCount > 0 && backend.canOpenRecycleBin
     contentWidth: width
     contentHeight: Math.max(height, doneCard.height + 32)
     clip: true
@@ -133,65 +134,49 @@ Flickable {
                     id: failCol
                     anchors.fill: parent
                     anchors.margins: 12
-                    spacing: 12
+                    spacing: 8
                     Repeater {
                         model: [
-                            { purge: true, count: page.purgeFailedCount, entries: page.r.purgeFailed || [] },
-                            { purge: false, count: page.moveFailedCount, entries: page.r.failed || [] }
+                            { purge: true, count: page.purgeFailedCount },
+                            { purge: false, count: page.moveFailedCount }
                         ].filter(stage => stage.count > 0)
-                        delegate: ColumnLayout {
-                            id: warningStage
+                        delegate: RowLayout {
+                            id: warning
                             required property var modelData
                             Layout.fillWidth: true
-                            spacing: 6
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                Icon { name: "triangle-alert"; size: 16; color: Theme.warning }
-                                Text {
-                                    objectName: warningStage.modelData.purge ? "purgeWarningTitle" : "moveWarningTitle"
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                    text: !warningStage.modelData.purge
-                                          ? qsTr("%Ln item(s) skipped while moving to the %1", "", warningStage.modelData.count).arg(backend.trashName)
-                                          : (page.r.purgeFailedFolderCount === warningStage.modelData.count
-                                             ? qsTr("%Ln folder(s) skipped during permanent deletion", "", warningStage.modelData.count)
-                                             : qsTr("%Ln item(s) skipped during permanent deletion", "", warningStage.modelData.count))
-                                    font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                                    color: Theme.text
-                                }
-                            }
-                            Repeater {
-                                model: warningStage.modelData.entries.slice(0, 3)
-                                delegate: Text {
-                                    required property var modelData
-                                    objectName: "cleanupProblem"
-                                    Layout.fillWidth: true
-                                    text: modelData.name + "  —  " + modelData.reason
-                                    font.family: Theme.font; font.pixelSize: Theme.textMd
-                                    color: Theme.textMuted
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                }
-                            }
+                            spacing: 8
+                            Icon { name: "triangle-alert"; size: 16; color: Theme.warning }
                             Text {
-                                objectName: "purgeTrashHelp"
-                                visible: warningStage.modelData.purge && backend.canOpenRecycleBin
+                                objectName: warning.modelData.purge ? "purgeWarningTitle" : "moveWarningTitle"
                                 Layout.fillWidth: true
-                                text: qsTr("Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.")
-                                font.family: Theme.font; font.pixelSize: Theme.textMd
-                                color: Theme.textMuted
                                 wrapMode: Text.WordWrap
+                                text: !warning.modelData.purge
+                                      ? qsTr("%Ln item(s) skipped while moving to the %1", "", warning.modelData.count).arg(backend.trashName)
+                                      : (page.r.purgeFailedFolderCount === warning.modelData.count
+                                         ? qsTr("%Ln folder(s) skipped during permanent deletion", "", warning.modelData.count)
+                                         : qsTr("%Ln item(s) skipped during permanent deletion", "", warning.modelData.count))
+                                font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                                color: Theme.text
                             }
-                            AppButton {
-                                objectName: "purgeOpenTrashButton"
-                                visible: warningStage.modelData.purge && backend.canOpenRecycleBin
-                                variant: "secondary"
-                                iconName: "trash-2"
-                                text: qsTr("Open Recycle Bin")
-                                onClicked: backend.openTrash()
-                            }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        AppButton {
+                            objectName: "cleanupDetailsButton"
+                            variant: "secondary"
+                            iconName: "list"
+                            text: qsTr("Show details")
+                            onClicked: cleanupDetails.open()
+                        }
+                        AppButton {
+                            objectName: "purgeOpenTrashButton"
+                            visible: page.canOpenPurgeTrash
+                            variant: "secondary"
+                            iconName: "trash-2"
+                            text: qsTr("Open Recycle Bin")
+                            onClicked: backend.openTrash()
                         }
                     }
                 }
@@ -269,4 +254,5 @@ Flickable {
 
     RemovalSummaryDialog { id: summary; objectName: "removalSummary" }
     FreeSpaceDialog { id: freeDialog; objectName: "freeSpaceDialog" }
+    CleanupDetailsDialog { id: cleanupDetails; showRecycleBinHelp: page.canOpenPurgeTrash }
 }

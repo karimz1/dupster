@@ -138,6 +138,29 @@
     </message>
 </context>
 <context>
+    <name>CleanupDetailsDialog</name>
+    <message>
+        <source>Skipped items</source>
+        <translation>已跳过的项目</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Permanent deletion</source>
+        <translation>永久删除</translation>
+    </message>
+    <message>
+        <source>Move to %1</source>
+        <translation>移至%1</translation>
+    </message>
+    <message>
+        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
+        <translation>打开回收站并检查剩余项目。选择“清空回收站”会永久删除其中的所有文件和文件夹。</translation>
+    </message>
+</context>
+<context>
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
@@ -421,8 +444,8 @@
         </translation>
     </message>
     <message>
-        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
-        <translation>打开回收站并检查剩余项目。选择“清空回收站”会永久删除其中的所有文件和文件夹。</translation>
+        <source>Show details</source>
+        <translation>查看详情</translation>
     </message>
     <message>
         <source>Open Recycle Bin</source>

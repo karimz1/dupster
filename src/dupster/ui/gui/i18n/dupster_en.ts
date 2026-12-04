@@ -139,6 +139,29 @@
     </message>
 </context>
 <context>
+    <name>CleanupDetailsDialog</name>
+    <message>
+        <source>Skipped items</source>
+        <translation>Skipped items</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Permanent deletion</source>
+        <translation>Permanent deletion</translation>
+    </message>
+    <message>
+        <source>Move to %1</source>
+        <translation>Move to %1</translation>
+    </message>
+    <message>
+        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
+        <translation>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</translation>
+    </message>
+</context>
+<context>
     <name>ConfirmDialog</name>
     <message numerus="yes">
         <source>Move %Ln file(s) to the %1?</source>
@@ -434,8 +457,8 @@
         </translation>
     </message>
     <message>
-        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
-        <translation>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</translation>
+        <source>Show details</source>
+        <translation>Show details</translation>
     </message>
     <message>
         <source>Open Recycle Bin</source>

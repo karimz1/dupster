@@ -173,7 +173,10 @@ def test_purge_shows_why_a_copy_was_skipped(qtbot, make_ui, demo, desktop):
     controller, window, warnings = make_ui(root)
     _scan(qtbot, window, controller)
     controller.removeMarked()
-    qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
+    stack = find(window, "pageStack")
+    qtbot.waitUntil(
+        lambda: controller.page == "done" and not stack.property("busy"), timeout=20_000
+    )
     missing, changed = desktop.locations[:2]
     os.remove(missing)
     with open(changed, "ab") as file:
@@ -181,6 +184,8 @@ def test_purge_shows_why_a_copy_was_skipped(qtbot, make_ui, demo, desktop):
 
     controller.freeUpSpace()
     qtbot.waitUntil(lambda: controller.lastReport.get("purged"), timeout=20_000)
+    click(window, find(window, "cleanupDetailsButton"))
+    qtbot.waitUntil(lambda: find(window, "cleanupProblem") is not None)
     reason = find(window, "cleanupProblem").property("text")
     assert reason == f"{os.path.basename(desktop.trashed[1])}  —  changed in the meantime"
     assert controller.lastReport["purgeFailedCount"] == 1

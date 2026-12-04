@@ -4,7 +4,8 @@ import json
 import os
 
 import pytest
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QMetaObject, Qt, QUrl
+from PySide6.QtTest import QTest
 
 from dupster.application import cleanup
 from dupster.ui.gui import controller as gui_controller
@@ -193,6 +194,7 @@ def test_free_up_space_also_deletes_the_trashed_folders(qtbot, make_ui, library,
     assert controller.lastReport["purgedFolders"] == 4
     assert not any(os.path.exists(loc) for loc in desktop.locations)
     assert find(window, "purgeOpenTrashButton") is None
+    assert find(window, "cleanupDetailsButton") is None
 
 
 @pytest.mark.parametrize("explorer", ["explorer.exe", None])
@@ -228,19 +230,71 @@ def test_purge_shows_skipped_folders_and_offers_recycle_bin_when_available(
     assert find(window, "purgeWarningTitle").property("text") == (
         "2 folders skipped during permanent deletion"
     )
+    assert find(window, "cleanupProblem") is None
+    assert find(window, "purgeTrashHelp") is None
+    button = find(window, "purgeOpenTrashButton")
+    assert desktop.trash_opened == 0
+    if explorer:
+        assert button.property("text") == "Open Recycle Bin"
+        click(window, button)
+        assert desktop.trash_opened == 1
+    else:
+        assert button is None
+
+    click(window, find(window, "cleanupDetailsButton"))
+    qtbot.waitUntil(lambda: find(window, "cleanupDetailsDialog") is not None)
+    scrollbar = find(window, "cleanupDetailsScrollBar", visible_only=False)
+    assert not scrollbar.property("needed")
     assert {item.property("text") for item in find_all(window, "cleanupProblem")} == {
         "Backup  —  the system denied access",
         "Downloads  —  the system denied access",
     }
-    button = find(window, "purgeOpenTrashButton")
     help_text = find(window, "purgeTrashHelp")
-    assert desktop.trash_opened == 0
     if explorer:
-        assert button.property("text") == "Open Recycle Bin"
         assert "permanently delete everything in it" in help_text.property("text")
-        click(window, button)
-        assert desktop.trash_opened == 1
     else:
-        assert button is None and help_text is None
+        assert help_text is None
+    click(window, find(window, "closeCleanupDetailsButton"))
+    qtbot.waitUntil(lambda: find(window, "cleanupDetailsDialog") is None)
     assert all(os.path.isdir(path) for path in denied)
+    assert warnings == []
+
+
+def test_cleanup_details_scroll_to_the_last_of_many_mocked_failures(qtbot, make_ui, tmp_path):
+    controller, window, warnings = make_ui(tmp_path)
+    controller._report = cleanup.CleanupReport(
+        mode=cleanup.RemovalMode.TRASH,
+        dry_run=False,
+        failed=[(str(tmp_path / f"move-{i:02}.txt"), "Could not move file") for i in range(55)],
+    )
+    controller._purge = cleanup.PurgeReport(
+        failed=[
+            (str(tmp_path / f"purge-{i:02}.txt"), cleanup.TRASH_ACCESS_DENIED) for i in range(60)
+        ]
+    )
+    controller.removalChanged.emit()
+    window.resize(800, 600)
+    controller._set_page("done")
+    qtbot.waitUntil(lambda: not find(window, "pageStack").property("busy"))
+
+    assert find(window, "cleanupProblem") is None
+    click(window, find(window, "cleanupDetailsButton"))
+    qtbot.waitUntil(lambda: find(window, "cleanupDetailsList") is not None)
+    entries = find(window, "cleanupDetailsList")
+    assert entries.property("count") == 115
+    assert entries.property("contentHeight") > entries.height()
+    assert find(window, "cleanupDetailsScrollBar").property("needed")
+    assert find(window, "cleanupProblemStage").property("text") == "Permanent deletion"
+
+    assert QMetaObject.invokeMethod(entries, "positionViewAtEnd")
+    qtbot.waitUntil(lambda: entries.property("atYEnd"))
+    assert any(
+        item.property("text").startswith("move-54.txt")
+        for item in find_all(window, "cleanupProblem")
+    )
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    qtbot.waitUntil(lambda: find(window, "cleanupDetailsDialog") is None)
+    click(window, find(window, "cleanupDetailsButton"))
+    qtbot.waitUntil(lambda: find(window, "cleanupDetailsList") is not None)
+    assert find(window, "cleanupDetailsList").property("atYBeginning")
     assert warnings == []

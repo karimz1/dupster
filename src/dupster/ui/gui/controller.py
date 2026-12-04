@@ -1338,26 +1338,31 @@ class Controller(QObject):
             ],
             "restoreFailedCount": len(restore.failed) if restore else 0,
             "bytes": float(r.bytes_reclaimed),
-            "failed": [
-                {
-                    "name": os.path.basename(p),
-                    "folder": self.prettyPath(os.path.dirname(p)),
-                    "reason": why,
-                }
-                for p, why in r.failed[:50]
-            ],
             "failedCount": len(r.failed),
             "purged": self._purge is not None,
             "purgedBytes": float(self._purge.bytes_freed) if self._purge else 0.0,
             "purgedCount": len(self._purge.removed) if self._purge else 0,
             "purgedFolders": len(self._purge.removed_folders) if self._purge else 0,
-            "purgeFailed": [
-                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._trash_reason(why)}
-                for p, why in (self._purge.failed if self._purge else [])[:3]
-            ],
             "purgeFailedCount": len(self._purge.failed) if self._purge else 0,
             "purgeFailedFolderCount": self._purge.failed_folder_count if self._purge else 0,
         }
+
+    @Slot(result="QVariantList")
+    def cleanupProblems(self) -> list[dict]:  # noqa: N802
+        stages = (
+            (True, self._purge.failed if self._purge else []),
+            (False, self._report.failed if self._report else []),
+        )
+        return [
+            {
+                "purge": purge,
+                "name": os.path.basename(path),
+                "folder": self.prettyPath(os.path.dirname(path)),
+                "reason": self._trash_reason(reason) if purge else reason,
+            }
+            for purge, failures in stages
+            for path, reason in failures
+        ]
 
     # ------------------------------------------------------ free up space
     @Property(bool, notify=removalChanged)
