@@ -9,7 +9,7 @@ ApplicationWindow {
     width: backend.windowSize.width
     height: backend.windowSize.height
     minimumWidth: 800
-    minimumHeight: 600
+    minimumHeight: 480
     readonly property bool compactHeader: width < 1240
     // Opens maximized (not full screen) unless the user last left it restored.
     Component.onCompleted: {
@@ -306,6 +306,7 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        clip: true
         initialItem: startPage
 
         replaceEnter: Transition {
@@ -333,9 +334,10 @@ ApplicationWindow {
     }
     function showPage(page) {
         if (page === shownPage) return
+        const scanTransition = page === "scan" || shownPage === "scan"
         shownPage = page
         var comp = page === "scan" ? scanPage : page === "results" ? resultsPage : page === "done" ? donePage : startPage
-        stack.replace(stack.currentItem, comp)
+        stack.replaceCurrentItem(comp, {}, scanTransition ? StackView.Immediate : StackView.ReplaceTransition)
     }
 
     ConfirmDialog { id: confirm; objectName: "confirmDialog" }

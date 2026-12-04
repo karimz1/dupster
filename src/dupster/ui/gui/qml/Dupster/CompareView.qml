@@ -37,6 +37,8 @@ Item {
                     text: qsTr("Group %1 of %2  ·  %Ln identical copies  ·  %3 each", "", view.info.count || 0)
                           .arg((view.info.row || 0) + 1).arg(backend.visibleGroupCount)
                           .arg(backend.formatSize(view.info.size || 0))
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                     font.family: Theme.font; font.pixelSize: Theme.textMd
                     color: Theme.textMuted
                 }
@@ -110,7 +112,7 @@ Item {
             clip: true
             model: view.files
             boundsBehavior: Flickable.StopAtBounds
-            readonly property int perPage: Math.min(Math.max(view.files.length, 1), 3)
+            readonly property int perPage: Math.max(1, Math.min(view.files.length, 3, Math.floor((width + spacing) / (240 + spacing))))
             ScrollBar.horizontal: AppScrollBar {}
 
             delegate: Rectangle {

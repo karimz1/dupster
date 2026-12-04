@@ -9,12 +9,13 @@ Card {
     property string iconName: "files"
     property color tone: Theme.accent
     property bool highlight: false
-    implicitHeight: 92
+    implicitHeight: Math.max(92, statRow.implicitHeight + 29)
     color: highlight ? Theme.accentSoft : Theme.surface
     border.color: highlight ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35) : Theme.border
     shadowStrength: highlight ? 0.4 : 0.7
 
     RowLayout {
+        id: statRow
         anchors.fill: parent
         anchors.leftMargin: 18
         anchors.rightMargin: 14
@@ -38,30 +39,33 @@ Card {
             Layout.fillWidth: true
             spacing: 2
             Text {
+                objectName: "statLabel"
                 text: stat.label
                 font.family: Theme.font
                 font.pixelSize: Theme.textMd
                 font.weight: Font.Medium
                 color: Theme.textMuted
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
             Text {
+                objectName: "statValue"
                 text: stat.value
                 font.family: Theme.font
                 font.pixelSize: 24
                 font.weight: Font.Bold
                 color: Theme.text
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
             Text {
+                objectName: "statCaption"
                 visible: text !== ""
                 text: stat.caption
                 font.family: Theme.font
                 font.pixelSize: Theme.textSm
                 color: Theme.textSubtle
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
         }

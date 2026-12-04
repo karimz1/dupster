@@ -5,6 +5,9 @@ import QtQuick.Layouts
 Item {
     id: page
     signal confirmRequested()
+    readonly property bool narrow: width < 960
+    readonly property bool hasGroups: backend.groupCount > 0
+    readonly property int sideMargin: narrow ? 18 : 28
 
     readonly property var ruleItems: [
         { value: "oldest", label: qsTr("Keep the oldest copy"), hint: qsTr("Usually the original"), icon: "history" },
@@ -67,18 +70,35 @@ Item {
         return ""
     }
 
+    Flickable {
+        id: scroller
+        objectName: "resultsScroller"
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: actionBar.visible ? actionBar.top : parent.bottom
+        contentWidth: width
+        contentHeight: Math.max(height, content.implicitHeight + 34)
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: AppScrollBar { objectName: "resultsScrollBar" }
+    }
+
     ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 28
-        anchors.rightMargin: 28
-        anchors.topMargin: 20
-        anchors.bottomMargin: 20
+        id: content
+        parent: scroller.contentItem
+        x: page.sideMargin
+        y: 20
+        width: scroller.width - 2 * page.sideMargin
+        height: scroller.contentHeight - 34
         spacing: 14
 
         // ------------------------------------------------------------ header
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 16
+            columns: page.narrow ? 1 : 2
+            rowSpacing: 8
+            columnSpacing: 16
             ColumnLayout {
                 spacing: 3
                 Layout.fillWidth: true
@@ -97,22 +117,25 @@ Item {
                     text: qsTr("In %1  ·  %Ln file(s) checked in %2", "", backend.filesScanned).arg(backend.appliedSetup.folderDisplay || backend.folderDisplay).arg(backend.scanDurationText)
                     font.family: Theme.font; font.pixelSize: Theme.textBase
                     color: Theme.textMuted
-                    elide: Text.ElideMiddle
+                    wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
             }
-            AppButton {
-                variant: "secondary"
-                objectName: "scanAgainButton"
-                text: qsTr("Scan again")
-                iconName: "rotate-ccw"
-                onClicked: backend.selectionEdited ? rescanConfirm.ask(function() { backend.startScan() }) : backend.startScan()
-            }
-            AppButton {
-                variant: "secondary"
-                text: qsTr("Start a new search")
-                iconName: "folder-search"
-                onClicked: backend.newScan()
+            RowLayout {
+                spacing: 12
+                AppButton {
+                    variant: "secondary"
+                    objectName: "scanAgainButton"
+                    text: qsTr("Scan again")
+                    iconName: "rotate-ccw"
+                    onClicked: backend.selectionEdited ? rescanConfirm.ask(function() { backend.startScan() }) : backend.startScan()
+                }
+                AppButton {
+                    variant: "secondary"
+                    text: qsTr("Start a new search")
+                    iconName: "folder-search"
+                    onClicked: backend.newScan()
+                }
             }
         }
 
@@ -167,9 +190,12 @@ Item {
         }
 
         // ------------------------------------------------------------- stats
-        RowLayout {
+        GridLayout {
+            visible: page.hasGroups
             Layout.fillWidth: true
-            spacing: 16
+            columns: page.narrow ? 2 : 4
+            rowSpacing: 8
+            columnSpacing: page.narrow ? 12 : 16
             StatCard {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -210,17 +236,25 @@ Item {
         }
 
         // ----------------------------------------------------------- toolbar
-        RowLayout {
+        GridLayout {
+            visible: page.hasGroups
             Layout.fillWidth: true
-            spacing: 10
+            columns: page.narrow ? 1 : 2
+            rowSpacing: 8
+            columnSpacing: 10
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
                 SearchBox {
                     id: search
                     objectName: "searchBox"
-                    width: 230
+                    width: Math.min(parent.width, Math.max(230, Math.ceil(searchPrompt.advanceWidth) + leftPadding + rightPadding))
                     placeholderText: qsTr("Search names and folders")
+                    TextMetrics {
+                        id: searchPrompt
+                        font: search.font
+                        text: search.placeholderText
+                    }
                     Component.onCompleted: text = backend.filterText
                     onTextEdited: backend.setFilterText(text)
                     onTextChanged: if (text === "" && backend.filterText !== "") backend.setFilterText("")
@@ -257,46 +291,52 @@ Item {
                 }
                 ExtensionFilter { }
             }
-            AppButton {
-                id: sortButton
+            RowLayout {
                 Layout.alignment: Qt.AlignTop
-                variant: "ghost"
-                text: page.sortLabel(backend.sortMode)
-                iconName: "list"
-                trailingIcon: "chevron-down"
-                onClicked: sortMenu.open()
-                AppMenu {
-                    id: sortMenu
-                    y: parent.height + 6
-                    x: parent.width - width
-                    width: 240
-                    items: page.sortItems
-                    current: backend.sortMode
-                    onPicked: (v) => backend.setSortMode(v)
+                spacing: 10
+                AppButton {
+                    id: sortButton
+                    variant: "ghost"
+                    text: page.sortLabel(backend.sortMode)
+                    iconName: "list"
+                    trailingIcon: "chevron-down"
+                    onClicked: sortMenu.open()
+                    AppMenu {
+                        id: sortMenu
+                        y: parent.height + 6
+                        x: parent.width - width
+                        width: 240
+                        items: page.sortItems
+                        current: backend.sortMode
+                        onPicked: (v) => backend.setSortMode(v)
+                    }
                 }
-            }
-            Segmented {
-                objectName: "viewMode"
-                Layout.alignment: Qt.AlignTop
-                value: backend.viewMode
-                model: [
-                    { value: "list", label: qsTr("List"), icon: "list" },
-                    { value: "grid", label: qsTr("Grid"), icon: "layout-grid" },
-                    { value: "compare", label: qsTr("Compare"), icon: "columns-2" }
-                ]
-                onActivated: (v) => backend.setViewMode(v)
+                Segmented {
+                    objectName: "viewMode"
+                    value: backend.viewMode
+                    model: [
+                        { value: "list", label: qsTr("List"), icon: "list" },
+                        { value: "grid", label: qsTr("Grid"), icon: "layout-grid" },
+                        { value: "compare", label: qsTr("Compare"), icon: "columns-2" }
+                    ]
+                    onActivated: (v) => backend.setViewMode(v)
+                }
             }
         }
 
         // -------------------------------------------------------------- body
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 16
+            columns: page.narrow ? 1 : 2
+            rowSpacing: 14
+            columnSpacing: 16
 
             Card {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumHeight: !page.hasGroups ? 150 : (backend.viewMode === "compare" ? 360 : 220)
+                Layout.preferredHeight: Layout.minimumHeight
                 shadowStrength: 0.5
                 clip: false
 
@@ -307,31 +347,37 @@ Item {
 
                     ListResults {
                         anchors.fill: parent
-                        visible: backend.viewMode === "list"
+                        visible: backend.visibleGroupCount > 0 && backend.viewMode === "list"
                         opacity: visible ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
                     }
                     GridResults {
                         anchors.fill: parent
-                        visible: backend.viewMode === "grid"
+                        visible: backend.visibleGroupCount > 0 && backend.viewMode === "grid"
                         opacity: visible ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
                     }
                     CompareView {
                         anchors.fill: parent
-                        visible: backend.viewMode === "compare"
+                        visible: backend.visibleGroupCount > 0 && backend.viewMode === "compare"
                         opacity: visible ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.normal } }
                     }
 
                     // Empty state for filters
                     ColumnLayout {
-                        anchors.centerIn: parent
+                        objectName: "resultsEmptyState"
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: 16
+                        anchors.verticalCenter: parent.verticalCenter
                         visible: backend.visibleGroupCount === 0
                         spacing: 8
                         Icon { Layout.alignment: Qt.AlignHCenter; name: backend.groupCount === 0 ? "circle-check-big" : "search"; size: 40; color: backend.groupCount === 0 ? Theme.success : Theme.textSubtle }
                         Text {
-                            Layout.alignment: Qt.AlignHCenter
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
                             text: backend.groupCount === 0 ? qsTr("Everything is unique here. Nice and tidy!") : qsTr("Nothing matches your search.")
                             font.family: Theme.font; font.pixelSize: Theme.textLg; font.weight: Font.DemiBold
                             color: Theme.text
@@ -341,71 +387,89 @@ Item {
             }
 
             PreviewPane {
+                objectName: "resultPreviewPane"
+                visible: backend.visibleGroupCount > 0
+                Layout.fillWidth: page.narrow
                 Layout.preferredWidth: 340
-                Layout.fillHeight: true
+                Layout.preferredHeight: page.narrow ? 360 : 0
+                Layout.fillHeight: !page.narrow
             }
         }
+    }
 
-        // ------------------------------------------------------- action bar
-        Card {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 76
-            shadowStrength: 0.9
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 18
-                anchors.rightMargin: 14
-                spacing: 14
-                Rectangle {
-                    width: 44; height: 44; radius: 13
-                    color: Theme.dangerSoft
-                    Icon { anchors.centerIn: parent; name: "trash-2"; size: 21; color: Theme.danger }
-                }
-                ColumnLayout {
-                    spacing: 2
+    // Keep the actions available while the results page scrolls.
+    Card {
+        id: actionBar
+        objectName: "resultsActionBar"
+        visible: page.hasGroups
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: page.sideMargin
+        anchors.rightMargin: page.sideMargin
+        anchors.bottomMargin: page.narrow ? 12 : 20
+        height: Math.max(76, actionRow.implicitHeight + 20)
+        shadowStrength: 0.9
+        RowLayout {
+            id: actionRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 18
+            anchors.rightMargin: 14
+            spacing: 14
+            Rectangle {
+                visible: !page.narrow
+                width: 44; height: 44; radius: 13
+                color: Theme.dangerSoft
+                Icon { anchors.centerIn: parent; name: "trash-2"; size: 21; color: Theme.danger }
+            }
+            ColumnLayout {
+                spacing: 2
+                Layout.fillWidth: true
+                Text {
                     Layout.fillWidth: true
-                    Text {
-                        text: backend.markedCount > 0
-                              ? qsTr("%Ln file(s) selected  ·  %1 will be freed", "", backend.markedCount).arg(backend.formatSize(backend.markedBytes))
-                              : qsTr("No files selected")
-                        font.family: Theme.font; font.pixelSize: Theme.textLg; font.weight: Font.DemiBold
-                        color: Theme.text
-                    }
-                    Text {
-                        text: qsTr("Auto-select: %1  ·  One copy of every file is always kept").arg(page.ruleLabel(backend.activeRule))
-                        font.family: Theme.font; font.pixelSize: Theme.textMd
-                        color: Theme.textMuted
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                    }
+                    wrapMode: Text.WordWrap
+                    text: backend.markedCount > 0
+                          ? qsTr("%Ln file(s) selected  ·  %1 will be freed", "", backend.markedCount).arg(backend.formatSize(backend.markedBytes))
+                          : qsTr("No files selected")
+                    font.family: Theme.font; font.pixelSize: Theme.textLg; font.weight: Font.DemiBold
+                    color: Theme.text
                 }
-                AppButton {
-                    id: ruleButton
-                    objectName: "autoSelectButton"
-                    variant: "soft"
-                    text: qsTr("Auto-select")
-                    iconName: "wand-sparkles"
-                    trailingIcon: "chevron-down"
-                    onClicked: ruleMenu.open()
-                    AppMenu {
-                        id: ruleMenu
-                        y: -height - 8
-                        x: parent.width - width
-                        width: 320
-                        items: page.ruleItems
-                        current: backend.activeRule
-                        onPicked: (v) => backend.applyRule(v)
-                    }
+                Text {
+                    text: qsTr("Auto-select: %1  ·  One copy of every file is always kept").arg(page.ruleLabel(backend.activeRule))
+                    font.family: Theme.font; font.pixelSize: Theme.textMd
+                    color: Theme.textMuted
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
-                AppButton {
-                    objectName: "moveToTrashButton"
-                    variant: "danger"
-                    large: true
-                    text: qsTr("Move to %1").arg(backend.trashName)
-                    iconName: "trash-2"
-                    enabled: backend.markedCount > 0 && !backend.removing
-                    onClicked: page.confirmRequested()
+            }
+            AppButton {
+                id: ruleButton
+                objectName: "autoSelectButton"
+                variant: "soft"
+                text: qsTr("Auto-select")
+                iconName: "wand-sparkles"
+                trailingIcon: "chevron-down"
+                onClicked: ruleMenu.open()
+                AppMenu {
+                    id: ruleMenu
+                    y: -height - 8
+                    x: parent.width - width
+                    width: 320
+                    items: page.ruleItems
+                    current: backend.activeRule
+                    onPicked: (v) => backend.applyRule(v)
                 }
+            }
+            AppButton {
+                objectName: "moveToTrashButton"
+                variant: "danger"
+                large: true
+                text: qsTr("Move to %1").arg(backend.trashName)
+                iconName: "trash-2"
+                enabled: backend.markedCount > 0 && !backend.removing
+                onClicked: page.confirmRequested()
             }
         }
     }

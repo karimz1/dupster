@@ -429,12 +429,12 @@ class Controller(QObject):
             h = int(self._settings.value("window/height", 900))
         except (TypeError, ValueError):
             w, h = 1440, 900
-        return QSize(max(800, min(w, 10000)), max(600, min(h, 10000)))
+        return QSize(max(800, min(w, 10000)), max(480, min(h, 10000)))
 
     @Slot(bool, int, int)
     def rememberWindow(self, maximized: bool, width: int, height: int) -> None:  # noqa: N802
         self._settings.setValue("window/maximized", bool(maximized))
-        if not maximized and width >= 800 and height >= 600:
+        if not maximized and width >= 800 and height >= 480:
             self._settings.setValue("window/width", int(width))
             self._settings.setValue("window/height", int(height))
 
@@ -1283,7 +1283,6 @@ class Controller(QObject):
 
     @Slot(object)
     def _on_removal_finished(self, report: CleanupReport) -> None:
-        self._removing = False
         self._removal = None
         self._report = report
         self._purge = None
@@ -1310,8 +1309,9 @@ class Controller(QObject):
             self.viewChanged.emit()
             self.resultsChanged.emit()
             self.selectionChanged.emit()
-        self.removalChanged.emit()
         self._set_page("done")
+        self._removing = False
+        self.removalChanged.emit()
 
     @Slot(str)
     def _on_removal_failed(self, message: str) -> None:

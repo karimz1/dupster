@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QPointF
 
 from dupster.application import updates as up
 
@@ -306,6 +307,11 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
 
     window.resize(800, 600)
     pump(200)
+    scroller = find(window, "resultsScroller")
+    filter_bottom = filter_box.mapToItem(scroller, QPointF(0, filter_box.height())).y()
+    overflow = max(0, filter_bottom + 8 - scroller.height())
+    scroller.setProperty("contentY", scroller.property("contentY") + overflow)
+    pump(100)
     click(window, filter_box)
     qtbot.waitUntil(lambda: find(window, "extensionOption_.png") is not None)
     click(window, find(window, "extensionOption_all"))

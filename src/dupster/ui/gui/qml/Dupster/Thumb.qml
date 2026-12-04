@@ -35,7 +35,8 @@ Item {
         id: img
         anchors.fill: parent
         visible: false
-        source: thumb.isImage ? thumb.url : ""
+        // Avoid requesting thumbnails from paths that are being moved to the Trash.
+        source: thumb.isImage && backend.page === "results" && !backend.removing ? thumb.url : ""
         asynchronous: true
         cache: true
         fillMode: thumb.fit ? Image.PreserveAspectFit : Image.PreserveAspectCrop
