@@ -133,6 +133,8 @@ ListView {
                         spacing: 12
                         CheckDot {
                             checked: row.modelData.marked
+                            enabled: row.modelData.canMark
+                            opacity: enabled ? 1 : 0
                             onToggled: backend.toggleMark(row.modelData.path)
                         }
                         Thumb {

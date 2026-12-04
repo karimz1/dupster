@@ -106,6 +106,7 @@ Card {
             spacing: 8
             AppButton {
                 Layout.fillWidth: true
+                enabled: !!pane.p.canMark
                 variant: pane.p.marked ? "soft" : "secondary"
                 text: pane.p.marked ? qsTr("Keep this copy") : qsTr("Trash this copy")
                 iconName: pane.p.marked ? "rotate-ccw" : "trash-2"

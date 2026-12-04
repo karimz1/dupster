@@ -16,6 +16,7 @@ AppMenu 1.0 AppMenu.qml
 StartPage 1.0 StartPage.qml
 ScanPage 1.0 ScanPage.qml
 ResultsPage 1.0 ResultsPage.qml
+ExtensionFilter 1.0 ExtensionFilter.qml
 ListResults 1.0 ListResults.qml
 GridResults 1.0 GridResults.qml
 CompareView 1.0 CompareView.qml
