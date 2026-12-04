@@ -26,7 +26,8 @@ SetCompressor /SOLID lzma
 
 !define APP "Dupster"
 !define PUBLISHER "Karim Zouine"
-!define URL "https://github.com/karimz1/dupster"
+!define WEBSITE_HOST "dupster.karimzouine.com"
+!define URL "https://${WEBSITE_HOST}/"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Dupster"
 !define APP_KEY "Software\Dupster"
 !define MENU_KEY "Software\Classes\Directory\shell\Dupster"
@@ -81,7 +82,7 @@ Page custom ScopePage ScopePageLeave
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Dupster.exe"
-!define MUI_FINISHPAGE_LINK "github.com/karimz1/dupster"
+!define MUI_FINISHPAGE_LINK "${WEBSITE_HOST}"
 !define MUI_FINISHPAGE_LINK_LOCATION "${URL}"
 !insertmacro MUI_PAGE_FINISH
 
@@ -311,7 +312,7 @@ Section "!$(SecAppName)" SecApp
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "Comments" "$(Description)"
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "URLInfoAbout" "${URL}"
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "HelpLink" "${URL}"
-  WriteRegStr SHCTX "${UNINSTALL_KEY}" "URLUpdateInfo" "${URL}/releases"
+  WriteRegStr SHCTX "${UNINSTALL_KEY}" "URLUpdateInfo" "${URL}"
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   ${If} $AllUsers == 1
     WriteRegStr SHCTX "${UNINSTALL_KEY}" "UninstallString" "$\"$INSTDIR\Uninstall.exe$\" /ALLUSERS"
