@@ -1,3 +1,6 @@
+# Use .\build.ps1 -Installer to build the Windows desktop app with NSIS 3.
+param([switch]$Installer)
+
 $ErrorActionPreference = 'Stop'
 
 $uv = Get-Command uv.exe -ErrorAction SilentlyContinue
@@ -12,14 +15,21 @@ if ($uv) {
 
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    & $uvPath sync --frozen --inexact
+    $syncArgs = @('sync', '--frozen', '--inexact')
+    if ($Installer) { $syncArgs += @('--extra', 'gui') }
+    & $uvPath @syncArgs
     if ($LASTEXITCODE -ne 0) { throw 'Could not set up the Python build environment.' }
 
     & $uvPath pip install --python .venv/Scripts/python.exe pyinstaller
     if ($LASTEXITCODE -ne 0) { throw 'Could not install PyInstaller.' }
 
-    & $uvPath run --no-sync python tools/build_binary.py
-    if ($LASTEXITCODE -ne 0) { throw 'The Dupster build or smoke test failed.' }
+    if ($Installer) {
+        & $uvPath run --no-sync python tools/build_gui.py --require-installer
+        if ($LASTEXITCODE -ne 0) { throw 'The Dupster installer build or desktop smoke test failed.' }
+    } else {
+        & $uvPath run --no-sync python tools/build_binary.py
+        if ($LASTEXITCODE -ne 0) { throw 'The Dupster build or smoke test failed.' }
+    }
 } finally {
     Pop-Location
 }

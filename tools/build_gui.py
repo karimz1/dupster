@@ -97,7 +97,18 @@ def numeric_version() -> str:
     return ".".join([*match.groups(), "0"]) if match else "0.0.0.0"
 
 
-def build_windows(arch: str) -> list:
+def build_windows(arch: str, *, require_installer: bool = False) -> list:
+    makensis = shutil.which("makensis")
+    if makensis is None:
+        for variable in ("ProgramFiles(x86)", "ProgramFiles"):
+            if directory := os.environ.get(variable):
+                candidate = Path(directory) / "NSIS" / "makensis.exe"
+                if candidate.is_file():
+                    makensis = str(candidate)
+                    break
+    if require_installer and makensis is None:
+        raise SystemExit("makensis not found. Install NSIS 3 or add its directory to PATH.")
+
     portable_name, setup_name = names()
     version_file = build_binary.windows_version_file(
         original_filename="Dupster.exe", description="Dupster – Duplicate File Finder"
@@ -109,9 +120,6 @@ def build_windows(arch: str) -> list:
     shutil.copy2(WORK / "portable" / "Dupster.exe", portable)
     pyinstaller(False, WORK / "installed", env)
     outputs = [portable]
-    makensis = shutil.which("makensis") or next(
-        (p for p in (r"C:\Program Files (x86)\NSIS\makensis.exe",) if Path(p).exists()), None
-    )
     if makensis is None:
         print("makensis not found: skipping the installer (install NSIS to build it)")
         return outputs
@@ -128,6 +136,8 @@ def build_windows(arch: str) -> list:
     ]
     print("+", " ".join(command), flush=True)
     subprocess.run(command, check=True)
+    if not setup.is_file():
+        raise SystemExit(f"NSIS finished but {setup} does not exist")
     outputs.append(setup)
     return outputs
 
@@ -249,17 +259,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--smoke-only", action="store_true")
     parser.add_argument("--names", action="store_true")
+    parser.add_argument("--require-installer", action="store_true", help="require NSIS on Windows")
     args = parser.parse_args()
     if args.names:
         print("\n".join(names()))
         return
     os_name, arch = target()
+    if args.require_installer and (os_name != "windows" or args.smoke_only):
+        parser.error("--require-installer requires a Windows build")
     if args.smoke_only:
         outputs = [DIST / n for n in names() if (DIST / n).exists()]
     else:
         check_bundle_inputs()
-        build = {"windows": build_windows, "darwin": build_macos, "linux": build_linux}[os_name]
-        outputs = build(arch)
+        if os_name == "windows":
+            outputs = build_windows(arch, require_installer=args.require_installer)
+        else:
+            build = {"darwin": build_macos, "linux": build_linux}[os_name]
+            outputs = build(arch)
     for output in outputs:
         smoke(output)
     for output in outputs:
