@@ -357,7 +357,7 @@ class Controller(QObject):
         self._scan_seconds = 0.0
         self._filter_text = ""
         self._filter_kind = "all"
-        self._filter_extension: str | None = None
+        self._filter_extensions: frozenset[str] = frozenset()
         self._sort = "size"
         self._view = "list"
         self._current_group = 0
@@ -861,7 +861,7 @@ class Controller(QObject):
         self._marked.clear()
         self._filter_text = ""
         self._filter_kind = self._scanned_setup[1] if self._scanned_setup else "all"
-        self._filter_extension = None
+        self._filter_extensions = frozenset()
         self._model.set_filter("", self._filter_kind)
         self._model.set_groups(groups)
         self._rule = DEFAULT_RULE.value
@@ -903,7 +903,7 @@ class Controller(QObject):
 
     @Property(int, notify=resultsChanged)
     def markedCount(self) -> int:  # noqa: N802
-        if self._filter_extension is None:
+        if not self._filter_extensions:
             return len(self._marked)
         return sum(1 for path in self._marked if self._model.can_mark(path))
 
@@ -935,11 +935,11 @@ class Controller(QObject):
 
     @Property(str, notify=viewChanged)
     def filterKind(self) -> str:  # noqa: N802
-        return "custom" if self._filter_extension is not None else self._filter_kind
+        return "custom" if self._filter_extensions else self._filter_kind
 
-    @Property(str, notify=viewChanged)
-    def filterExtension(self) -> str:  # noqa: N802
-        return "all" if self._filter_extension is None else self._filter_extension
+    @Property("QStringList", notify=viewChanged)
+    def filterExtensions(self) -> list[str]:  # noqa: N802
+        return sorted(self._filter_extensions)
 
     @Property(str, notify=viewChanged)
     def sortMode(self) -> str:  # noqa: N802
@@ -953,14 +953,19 @@ class Controller(QObject):
     @Slot(str)
     def setFilterKind(self, kind: str) -> None:  # noqa: N802
         self._filter_kind = kind
-        self._filter_extension = None
+        self._filter_extensions = frozenset()
         self._refilter()
 
     @Slot(str)
-    def setFilterExtension(self, extension: str) -> None:  # noqa: N802
-        if extension != "all" and extension not in self._model.extensions:
+    def toggleFilterExtension(self, extension: str) -> None:  # noqa: N802
+        if extension not in self._model.extensions:
             return
-        self._filter_extension = None if extension == "all" else extension
+        self._filter_extensions ^= {extension}
+        self._refilter()
+
+    @Slot()
+    def clearFilterExtensions(self) -> None:  # noqa: N802
+        self._filter_extensions = frozenset()
         self._refilter()
 
     @Slot(str)
@@ -971,7 +976,7 @@ class Controller(QObject):
         self.selectionChanged.emit()
 
     def _refilter(self) -> None:
-        self._model.set_filter(self._filter_text, self._filter_kind, self._filter_extension)
+        self._model.set_filter(self._filter_text, self._filter_kind, self._filter_extensions)
         if not self._model.can_mark(self._current_path):
             self._current_path = ""
         self._sync_visible_selection()
@@ -1195,7 +1200,7 @@ class Controller(QObject):
 
     def _plan(self) -> list:
         marked = self._marked
-        if self._filter_extension is not None:
+        if self._filter_extensions:
             marked = {path for path in marked if self._model.can_mark(path)}
         return plan_from_marks(
             ((g.index, [f.path for f in g.files], g.size) for g in self._model.groups),
@@ -1310,7 +1315,7 @@ class Controller(QObject):
             "restoredCount": len(restore.restored) if restore else 0,
             "restoredFolders": len(restore.restored_folders) if restore else 0,
             "restoreFailed": [
-                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._undo_reason(why)}
+                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._trash_reason(why)}
                 for p, why in (restore.failed if restore else [])[:20]
             ],
             "restoreFailedCount": len(restore.failed) if restore else 0,
@@ -1328,6 +1333,11 @@ class Controller(QObject):
             "purgedBytes": float(self._purge.bytes_freed) if self._purge else 0.0,
             "purgedCount": len(self._purge.removed) if self._purge else 0,
             "purgedFolders": len(self._purge.removed_folders) if self._purge else 0,
+            "purgeFailed": [
+                {"name": os.path.basename(p.rstrip(os.sep)), "reason": self._trash_reason(why)}
+                for p, why in (self._purge.failed if self._purge else [])[:3]
+            ],
+            "purgeFailedCount": len(self._purge.failed) if self._purge else 0,
         }
 
     # ------------------------------------------------------ free up space
@@ -1371,7 +1381,8 @@ class Controller(QObject):
         self._purger = None
         self._purge = report
         gone = set(report.removed) | set(report.removed_folders)
-        self._trashed = [t for t in self._trashed if t.original not in gone]
+        no_longer_trashed = gone.union(report.missing)
+        self._trashed = [t for t in self._trashed if t.original not in no_longer_trashed]
         purged = []
         for entry in self._log:
             if entry.path in gone:
@@ -1379,15 +1390,6 @@ class Controller(QObject):
                 purged.append(entry)
         self._write_history(purged)
         self.removalChanged.emit()
-        if report.failed:
-            self.toast.emit(
-                self.tr(
-                    "%Ln file(s) could not be deleted and are still in the Trash.",
-                    "",
-                    len(report.failed),
-                ),
-                "error",
-            )
 
     # ---------------------------------------------------------------- undo
     @Property(bool, notify=removalChanged)
@@ -1404,8 +1406,8 @@ class Controller(QObject):
     def restoring(self) -> bool:
         return self._restoring
 
-    def _undo_reason(self, why: str) -> str:
-        """The core's reasons for a file that could not be put back, translated."""
+    def _trash_reason(self, why: str) -> str:
+        """Translate the known reasons for a skipped Trash operation."""
         known = {
             "A file with this name is already there.": self.tr(
                 "a file with this name is already there"
@@ -1415,6 +1417,9 @@ class Controller(QObject):
                 "%1", self.trashName
             ),
             "This file is not in the Trash.": self.tr("no longer in the %1").replace(
+                "%1", self.trashName
+            ),
+            "This folder is not in the Trash.": self.tr("no longer in the %1").replace(
                 "%1", self.trashName
             ),
             "This folder is no longer in the Trash.": self.tr("no longer in the %1").replace(
@@ -1427,6 +1432,7 @@ class Controller(QObject):
                 "changed in the meantime"
             ),
             "This is not a regular file any more.": self.tr("changed in the meantime"),
+            "This is not a folder any more.": self.tr("changed in the meantime"),
         }
         return known.get(why, why)
 

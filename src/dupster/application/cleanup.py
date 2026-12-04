@@ -25,6 +25,7 @@ never above or at the scanned folder and never in protected system folders.
 import os
 import shutil
 import stat
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
@@ -254,12 +255,18 @@ def execute_plan(
 
 
 # ------------------------------------------------------------ free up space
+_FILE_MISSING_FROM_TRASH = "This file is no longer in the Trash."
+_FOLDER_MISSING_FROM_TRASH = "This folder is no longer in the Trash."
+_WINDOWS_FILE_LOCK_ERRORS = (32, 33)  # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+
+
 @dataclass
 class PurgeReport:
     removed: list[str] = field(default_factory=list)  # original paths
     failed: list[tuple[str, str]] = field(default_factory=list)
     bytes_freed: int = 0
     removed_folders: list[str] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # original paths already gone from the Trash
 
 
 def _parts(path: str) -> list[str]:
@@ -306,7 +313,7 @@ def _still_ours(entry: TrashedFile) -> Optional[str]:
     try:
         st = os.lstat(entry.location)
     except FileNotFoundError:
-        return "This file is no longer in the Trash."
+        return _FILE_MISSING_FROM_TRASH
     except OSError as exc:
         return str(exc) or "The Trash could not be read."
     if not stat.S_ISREG(st.st_mode):
@@ -322,6 +329,24 @@ def _still_ours(entry: TrashedFile) -> Optional[str]:
     return None
 
 
+def _purge_file(entry: TrashedFile, delete: Callable[[str], None]) -> Optional[str]:
+    for delay in (0, 0.15):
+        if delay:
+            time.sleep(delay)
+        problem = _still_ours(entry)
+        if problem is not None:
+            return problem
+        try:
+            delete(entry.location)
+        except FileNotFoundError:
+            return _FILE_MISSING_FROM_TRASH
+        except Exception as exc:  # noqa: BLE001 - report the OS error or a custom deleter's error
+            if not delay and getattr(exc, "winerror", None) in _WINDOWS_FILE_LOCK_ERRORS:
+                continue
+            return str(exc) or exc.__class__.__name__
+        return None
+
+
 def purge_trashed(
     entries: Sequence[TrashedFile],
     *,
@@ -330,28 +355,20 @@ def purge_trashed(
 ) -> PurgeReport:
     """Permanently delete exactly the files Dupster moved to the Trash.
 
-    Nothing else in the Trash is touched. A file that is gone, moved or changed
-    since it was trashed is reported and left alone.
+    Already missing entries are tracked without counting them as deleted by
+    this run. Files that changed since they were trashed are left alone.
     """
     report = PurgeReport()
     total = len(entries)
     for done, entry in enumerate(entries, start=1):
-        if entry.is_dir:
-            problem = _purge_folder(entry)
-            if problem is None:
-                report.removed_folders.append(entry.original)
-            else:
-                report.failed.append((entry.original, problem))
-            if on_progress is not None:
-                on_progress(done, total)
-            continue
-        problem = _still_ours(entry)
-        if problem is None:
-            try:
-                delete(entry.location)
-            except Exception as exc:  # noqa: BLE001
-                problem = str(exc) or exc.__class__.__name__
-        if problem is None:
+        problem = _purge_folder(entry) if entry.is_dir else _purge_file(entry, delete)
+        if problem in (_FILE_MISSING_FROM_TRASH, _FOLDER_MISSING_FROM_TRASH):
+            report.missing.append(entry.original)
+        elif problem is not None:
+            report.failed.append((entry.original, problem))
+        elif entry.is_dir:
+            report.removed_folders.append(entry.original)
+        else:
             for extra in trash_companions(entry.location):
                 try:
                     if os.path.isfile(extra):
@@ -360,8 +377,6 @@ def purge_trashed(
                     pass  # the data is gone; a stale entry is harmless
             report.removed.append(entry.original)
             report.bytes_freed += entry.size
-        else:
-            report.failed.append((entry.original, problem))
         if on_progress is not None:
             on_progress(done, total)
     return report
@@ -387,15 +402,17 @@ def _inside(path: str, root: str) -> bool:
 def folder_is_empty(path: str) -> bool:
     """No files or folders at all, apart from the OS's own junk files."""
     try:
-        with os.scandir(path) as it:
-            for entry in it:
-                if entry.name.lower() not in IGNORABLE_FILES:
-                    return False
-                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
-                    return False
+        return _folder_contains_only_junk(path)
     except OSError:
         return False
-    return True
+
+
+def _folder_contains_only_junk(path: str) -> bool:
+    with os.scandir(path) as entries:
+        return all(
+            entry.name.lower() in IGNORABLE_FILES and entry.is_file(follow_symlinks=False)
+            for entry in entries
+        )
 
 
 def empty_folder_candidates(removed: Iterable[str], root: str) -> list[str]:
@@ -471,12 +488,20 @@ def _purge_folder(entry: TrashedFile) -> Optional[str]:
     """Delete an empty folder Dupster moved to the Trash, if it is still empty."""
     if not is_trash_location(entry.location):
         return "This folder is not in the Trash."
-    if os.path.islink(entry.location) or not os.path.isdir(entry.location):
-        return "This folder is no longer in the Trash."
-    if not folder_is_empty(entry.location):
-        return "This folder is not empty any more."
     try:
+        st = os.lstat(entry.location)
+    except FileNotFoundError:
+        return _FOLDER_MISSING_FROM_TRASH
+    except OSError as exc:
+        return str(exc) or "The Trash could not be read."
+    if not stat.S_ISDIR(st.st_mode):
+        return "This is not a folder any more."
+    try:
+        if not _folder_contains_only_junk(entry.location):
+            return "This folder is not empty any more."
         shutil.rmtree(entry.location)
+    except FileNotFoundError:
+        return _FOLDER_MISSING_FROM_TRASH
     except OSError as exc:
         return str(exc) or "The folder could not be deleted."
     for extra in trash_companions(entry.location):

@@ -36,7 +36,9 @@ if ($entry.DisplayName -ne 'Dupster') { Fail "DisplayName is $($entry.DisplayNam
 if ($entry.Publisher -ne 'Karim Zouine') { Fail "Publisher is $($entry.Publisher)" }
 if (-not $entry.DisplayVersion) { Fail 'DisplayVersion missing' }
 if ($entry.DisplayIcon -notlike '*Dupster.exe*') { Fail "DisplayIcon is $($entry.DisplayIcon)" }
-if ($entry.URLInfoAbout -ne 'https://github.com/karimz1/dupster') { Fail "URLInfoAbout is $($entry.URLInfoAbout)" }
+if ($entry.URLInfoAbout -ne 'https://dupster.karimzouine.com/') { Fail "URLInfoAbout is $($entry.URLInfoAbout)" }
+if ($entry.HelpLink -ne 'https://dupster.karimzouine.com/') { Fail "HelpLink is $($entry.HelpLink)" }
+if ($entry.URLUpdateInfo -ne 'https://dupster.karimzouine.com/download') { Fail "URLUpdateInfo is $($entry.URLUpdateInfo)" }
 Write-Host "Add/Remove Programs: $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
 
 # Explorer context menu on folders and folder backgrounds

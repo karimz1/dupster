@@ -284,12 +284,60 @@ def test_purge_leaves_restored_replaced_or_changed_files_alone(tmp_path):
 
     purge = purge_trashed(report.trashed)
     assert purge.removed == [] and purge.bytes_freed == 0
+    assert purge.missing == [restored.original]
     reasons = dict(purge.failed)
-    assert "no longer in the Trash" in reasons[restored.original]
+    assert restored.original not in reasons
     assert "could not be matched" in reasons[replaced.original]
     assert "changed" in reasons[changed.original]
     assert os.path.exists(restored.original)
     assert os.path.exists(replaced.location) and os.path.exists(changed.location)
+
+
+def test_purge_accepts_a_file_restored_during_deletion(tmp_path):
+    trash = FreedesktopTrash(tmp_path / "home")
+    keep, copy = _pair(tmp_path, "a.txt")
+    cleanup = execute_plan([PlanItem(group=1, keep=(keep,), remove=(copy,))], trash=trash)
+
+    def restore_before_delete(location):
+        os.replace(location, copy)
+        os.remove(location)
+
+    purge = purge_trashed(cleanup.trashed, delete=restore_before_delete)
+    assert purge.missing == [copy]
+    assert purge.failed == [] and purge.removed == [] and purge.bytes_freed == 0
+    assert os.path.exists(copy) and os.path.exists(keep)
+
+
+@pytest.mark.parametrize("after_lock", ["released", "replaced", "still locked"])
+def test_purge_retries_a_windows_file_lock_after_rechecking_identity(tmp_path, after_lock):
+    trash = FreedesktopTrash(tmp_path / "home")
+    keep, copy = _pair(tmp_path, "a.txt")
+    cleanup = execute_plan([PlanItem(group=1, keep=(keep,), remove=(copy,))], trash=trash)
+    entry = cleanup.trashed[0]
+    calls = []
+
+    def delete(location):
+        calls.append(location)
+        if len(calls) == 1 or after_lock == "still locked":
+            if after_lock == "replaced":
+                with open(location, "ab") as changed:
+                    changed.write(b"edited")
+            error = PermissionError("The file is in use.")
+            error.winerror = 32
+            raise error
+        os.remove(location)
+
+    purge = purge_trashed([entry], delete=delete)
+    assert os.path.exists(keep)
+    if after_lock == "released":
+        assert calls.count(entry.location) == 2
+        assert purge.removed == [copy] and purge.failed == []
+        assert not os.path.exists(entry.location)
+    else:
+        expected = "changed" if after_lock == "replaced" else "in use"
+        assert len(calls) == (1 if after_lock == "replaced" else 2)
+        assert expected in dict(purge.failed)[copy]
+        assert purge.removed == [] and os.path.exists(entry.location)
 
 
 def test_purge_refuses_paths_outside_a_trash(tmp_path):

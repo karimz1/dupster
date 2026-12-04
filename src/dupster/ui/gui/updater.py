@@ -11,7 +11,17 @@ import sys
 import threading
 from typing import Callable, Optional
 
-from PySide6.QtCore import Property, QObject, QProcess, QSettings, QTimer, Signal, Slot
+from PySide6.QtCore import (
+    Property,
+    QCoreApplication,
+    QObject,
+    QProcess,
+    QProcessEnvironment,
+    QSettings,
+    QTimer,
+    Signal,
+    Slot,
+)
 
 from dupster import __version__
 from dupster.application import updates as up
@@ -46,9 +56,10 @@ class _InstallWorker(QObject):
     installed = Signal(str)
     failed = Signal(str)
 
-    def __init__(self, release: up.Release, asset: str, target: str, fetch: up.Fetch):
+    def __init__(self, release: up.Release, asset: str, target: str, system: str, fetch: up.Fetch):
         super().__init__()
-        self._release, self._asset, self._target, self._fetch = release, asset, target, fetch
+        self._release, self._asset, self._target = release, asset, target
+        self._system, self._fetch = system, fetch
 
     def start(self) -> None:
         threading.Thread(target=self._run, name="dupster-update-install", daemon=True).start()
@@ -56,14 +67,24 @@ class _InstallWorker(QObject):
     def _run(self) -> None:
         try:
             data = up.download_verified(self._release, self._asset, fetch=self._fetch)
-            self.installed.emit(up.install_binary(data, self._target))
+            self.installed.emit(up.install_binary(data, self._target, system=self._system))
         except Exception as exc:  # noqa: BLE001
             self.failed.emit(str(exc))
 
 
 def restart_into(path: str) -> None:
-    QProcess.startDetached(path, ["gui"])
-    from PySide6.QtCore import QCoreApplication
+    process = QProcess()
+    environment = QProcessEnvironment.systemEnvironment()
+    # A one-file build must unpack its own bundle after the old process exits.
+    environment.insert("PYINSTALLER_RESET_ENVIRONMENT", "1")
+    process.setProcessEnvironment(environment)
+    process.setProgram(path)
+    process.setArguments(["gui"])
+    started = process.startDetached()
+    if isinstance(started, tuple):
+        started = started[0]
+    if not started:
+        raise up.UpdateError(process.errorString())
 
     QCoreApplication.quit()
 
@@ -203,7 +224,7 @@ class Updater(QObject):
             return
         self._state = "installing"
         target = self.target or up.update_target(self.kind)
-        worker = _InstallWorker(self._release, asset, target, self.fetch)
+        worker = _InstallWorker(self._release, asset, target, self.platform, self.fetch)
         worker.installed.connect(self._on_installed)
         worker.failed.connect(self._on_install_failed)
         self._worker = worker
@@ -212,9 +233,13 @@ class Updater(QObject):
 
     @Slot(str)
     def _on_installed(self, path: str) -> None:
+        try:
+            self.restart(path)
+        except up.UpdateError as exc:
+            self._on_install_failed(str(exc))
+            return
         self._state = "installed"
         self.changed.emit()
-        self.restart(path)
 
     @Slot(str)
     def _on_install_failed(self, reason: str) -> None:
