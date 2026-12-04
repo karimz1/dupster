@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ListView {
     id: list
+    objectName: "resultsList"
     model: backend.groups
     spacing: 12
     topMargin: 14
@@ -17,11 +18,8 @@ ListView {
     reuseItems: true
     ScrollBar.vertical: AppScrollBar {}
 
-    Connections {
-        target: backend
-        function onSelectionChanged() {
-            if (list.visible && backend.currentRow >= 0) list.positionViewAtIndex(backend.currentRow, ListView.Contain)
-        }
+    onCurrentIndexChanged: {
+        if (visible && currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Visible)
     }
 
     delegate: Rectangle {
@@ -113,6 +111,7 @@ ListView {
                 delegate: Rectangle {
                     id: row
                     required property var modelData
+                    objectName: "resultFile_" + modelData.path
                     readonly property bool selected: backend.currentPath === modelData.path
                     width: filesColumn.width
                     height: 52
@@ -132,6 +131,7 @@ ListView {
                         anchors.rightMargin: 10
                         spacing: 12
                         CheckDot {
+                            objectName: "markResultFile_" + row.modelData.path
                             checked: row.modelData.marked
                             enabled: row.modelData.canMark
                             opacity: enabled ? 1 : 0
