@@ -243,11 +243,7 @@ Dupster 支持 Textual 主题，默认使用 Catppuccin Mocha。按 `t` 打开�
 
 在生成的基准测试中，Dupster 读取的文件数据减少了 7.2 倍，同一会话中的热缓存重新扫描只需 0.30 秒。
 
-你可以在本地验证这一性能：
-
-```bash
-uv run tools/benchmark.py --generate temp/bench --files 8000
-```
+请参阅[在本地运行扫描器基准测试](DEVELOPMENT.md#scanner-benchmarks)（英文）。
 
 #### 说明
 
@@ -267,46 +263,7 @@ uv run tools/benchmark.py --generate temp/bench --files 8000
 
 ## 开发
 
-开发和构建需要 Python 3.15 或更新版本。仓库和 GitHub Actions 使用 [`.python-version`](.python-version) 中固定的精确版本。如果本地没有该版本，`uv sync` 可以下载它。
-
-```bash
-uv sync --extra dev
-uv run pytest -v
-uv sync --extra dev --extra gui --extra gui-test   # 桌面应用及其界面测试
-QT_QPA_PLATFORM=offscreen uv run pytest tests/gui -v
-uv run tools/generate_gui_demo.py temp/demo-home     # 需要 Pillow
-xvfb-run -a uv run tools/gui_screenshots.py temp/demo-home temp/screenshots
-uv run tools/i18n.py update && uv run tools/i18n.py release   # 修改界面文案后
-uv pip install pyinstaller && uv run tools/build_gui.py       # 为当前系统构建桌面应用
-uv run tools/benchmark.py ~/Downloads
-uv run tools/benchmark.py --generate temp/bench --files 8000
-```
-
-扫描器测试会把分阶段流水线与暴力参考实现，在生成的对抗目录树上进行比较。
-
-要构建独立可执行文件，请使用 Python 3.15 或更新版本以及 PyInstaller。完成后的可执行文件会内置 Python。
-
-在 Windows 上，请在仓库根目录的 PowerShell 中运行（需已安装 `uv`）：
-
-```powershell
-.\build.ps1
-```
-
-该脚本会准备固定版本的 Python、安装 PyInstaller，并在 `dist\` 中构建和冒烟测试 EXE。
-
-如果 PowerShell 执行策略阻止了脚本，可仅对此次调用覆盖策略：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-在 Linux 和 macOS 上，请在仓库根目录运行（需已安装 `uv`）：
-
-```bash
-bash build.sh
-```
-
-结果会写入 `dist/`，文件名为 `dupster-<os>-<arch>`。[Standalone Binaries](.github/workflows/standalone-binaries.yml) 工作流在发布标签时使用同一套脚本构建全部六个目标。也可以在 Actions 标签页中手动运行，以测试打包流程。
+请参阅[开发指南](DEVELOPMENT.md)（英文），了解构建、测试和翻译流程，以及如何[使用 NSIS 构建 Windows 安装程序](DEVELOPMENT.md#windows-installer)。
 
 ## 支持与作者
 
