@@ -12,7 +12,7 @@
 [![CI](https://github.com/karimz1/dupster/actions/workflows/ci.yml/badge.svg)](https://github.com/karimz1/dupster/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/karimz1/dupster/total?label=downloads)](https://github.com/karimz1/dupster/releases)
-[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-desktop%20%26%20CLI-0ea5e9)](#download)
+[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-desktop%20%26%20CLI-0ea5e9)](https://dupster.karimzouine.com/download)
 
 <img src="docs/images/results-list.webp" alt="Dupster desktop app showing duplicate file groups, thumbnails, reclaimable space, and Move to Trash button" width="100%"/>
 
@@ -22,7 +22,7 @@ Dupster finds exact duplicate files and photos by content using **SHA-256** (nev
 
 ## Download
 
-Grab the standalone build for your OS from the [latest release](https://github.com/karimz1/dupster/releases/latest) — Python, Qt, and fonts are bundled.
+**Easy download:** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** (auto-detects your OS) — or pick a standalone build directly from the [latest release](https://github.com/karimz1/dupster/releases/latest) (Python, Qt, and fonts are bundled).
 
 | Platform | Download | Notes |
 | --- | --- | --- |

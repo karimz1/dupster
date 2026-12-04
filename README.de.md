@@ -12,7 +12,7 @@
 [![CI](https://github.com/karimz1/dupster/actions/workflows/ci.yml/badge.svg)](https://github.com/karimz1/dupster/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/karimz1/dupster/total?label=downloads)](https://github.com/karimz1/dupster/releases)
-[![Plattformen](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20%26%20CLI-0ea5e9)](#download)
+[![Plattformen](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20%26%20CLI-0ea5e9)](https://dupster.karimzouine.com/download)
 
 <img src="docs/images/results-list-german.webp" alt="Dupster-Desktop-App auf Deutsch: Duplikatgruppen mit Vorschau, freigebbarem Speicherplatz und Papierkorb-Aktion" width="100%"/>
 
@@ -22,7 +22,7 @@ Dupster findet exakt identische Dateien und Fotos anhand ihres Inhalts per **SHA
 
 ## Download
 
-Die eigenständigen Pakete für dein System findest du im [aktuellen Release](https://github.com/karimz1/dupster/releases/latest) — Python, Qt und Schriften sind bereits enthalten.
+**Einfacher Download:** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** (erkennt dein System automatisch) — oder direkt die eigenständige Datei aus dem [aktuellen Release](https://github.com/karimz1/dupster/releases/latest) laden (Python, Qt und Schriften sind enthalten).
 
 | System | Download | Hinweise |
 | --- | --- | --- |

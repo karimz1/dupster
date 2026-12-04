@@ -12,7 +12,7 @@
 [![CI](https://github.com/karimz1/dupster/actions/workflows/ci.yml/badge.svg)](https://github.com/karimz1/dupster/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/karimz1/dupster/total?label=downloads)](https://github.com/karimz1/dupster/releases)
-[![平台](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20%26%20CLI-0ea5e9)](#下载)
+[![平台](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Desktop%20%26%20CLI-0ea5e9)](https://dupster.karimzouine.com/download)
 
 <img src="docs/images/results-list-chinese.webp" alt="Dupster 桌面应用简体中文界面：重复文件组、缩略图、可释放空间和移到回收站按钮" width="100%"/>
 
@@ -22,7 +22,7 @@ Dupster 通过 **SHA-256** 校验文件内容来查找完全相同的重复文�
 
 ## 下载
 
-前往[最新发布页面](https://github.com/karimz1/dupster/releases/latest)下载对应系统的独立包——内置 Python、Qt 和字体，开箱即用。
+**便捷下载：** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)**（自动识别你的系统）— 或直接前往[最新发布页面](https://github.com/karimz1/dupster/releases/latest)下载独立包（内置 Python、Qt 和字体）。
 
 | 系统 | 下载 | 说明 |
 | --- | --- | --- |

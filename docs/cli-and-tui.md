@@ -25,7 +25,7 @@ brew install karimz1/tap/dupster-cli
 
 ### Standalone Binaries (No Python Required)
 
-Every [GitHub release](https://github.com/karimz1/dupster/releases/latest) includes single-file executables with Python bundled:
+Get the matching build at **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** or from the [latest GitHub release](https://github.com/karimz1/dupster/releases/latest) (single-file executables with Python bundled):
 
 | Platform | x86-64 (Intel / AMD) | ARM64 |
 | --- | --- | --- |
