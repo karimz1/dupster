@@ -44,7 +44,7 @@ def _package_kind() -> str:
         return "app"
     bundle = os.path.normcase(getattr(sys, "_MEIPASS", ""))
     home = os.path.normcase(os.path.dirname(sys.executable))
-    if sys.platform == "win32" and bundle and not bundle.startswith(home):
+    if sys.platform == "win32" and bundle and bundle not in (home, os.path.join(home, "_internal")):
         return "portable"  # one-file builds unpack to a temporary folder
     return "installed" if sys.platform == "win32" else "folder"
 

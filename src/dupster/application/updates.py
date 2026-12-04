@@ -260,9 +260,15 @@ def install_binary(data: bytes, target: str, system: Optional[str] = None) -> st
             old = target + ".old"
             if os.path.exists(old):
                 os.remove(old)
-            if os.path.exists(target):
+            backed_up = os.path.exists(target)
+            if backed_up:
                 os.replace(target, old)
-            os.replace(staged, target)
+            try:
+                os.replace(staged, target)
+            except OSError:
+                if backed_up and not os.path.exists(target):
+                    os.replace(old, target)
+                raise
         else:
             os.replace(staged, target)
     except OSError as exc:

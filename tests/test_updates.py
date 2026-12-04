@@ -1,6 +1,9 @@
 import hashlib
 import json
 import os
+import runpy
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -115,6 +118,16 @@ def test_desktop_app_packages_update_with_their_own_asset():
     assert up.update_asset(up.InstallKind.STANDALONE, "darwin", "arm64") == "dupster-darwin-arm64"
 
 
+@pytest.mark.parametrize("bundle,expected", [("_internal", "installed"), ("_MEI12345", "portable")])
+def test_windows_desktop_entry_detects_package_inside_temp(tmp_path, monkeypatch, bundle, expected):
+    entry = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools" / "gui_entry.py"))
+    monkeypatch.delenv("APPIMAGE", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Dupster.exe"))
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / bundle), raising=False)
+    assert entry["_package_kind"]() == expected
+
+
 class FakeNet:
     def __init__(self, routes):
         self.routes = routes
@@ -165,3 +178,20 @@ def test_install_binary_replaces_the_target(tmp_path, system):
         assert not (tmp_path / "dupster-bin.old").exists()
     else:
         assert leftovers == set()
+
+
+def test_windows_update_restores_target_if_final_replace_fails(tmp_path, monkeypatch):
+    target = tmp_path / "Dupster.exe"
+    target.write_bytes(b"old")
+    replace = os.replace
+
+    def replace_file(source, destination):
+        if Path(source).name.startswith(".dupster-update-"):
+            raise PermissionError("replacement blocked")
+        replace(source, destination)
+
+    monkeypatch.setattr(os, "replace", replace_file)
+    with pytest.raises(up.UpdateError, match="replacement blocked"):
+        up.install_binary(b"new", str(target), system="win32")
+    assert target.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [target]

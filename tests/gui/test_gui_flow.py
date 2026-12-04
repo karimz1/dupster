@@ -328,7 +328,7 @@ def test_links_open_in_the_browser(qtbot, make_ui, demo, desktop):
     assert warnings == []
 
 
-def _fake_releases(binary: bytes, name: str):
+def _fake_releases(binary: bytes, name: str, *, other_assets=(), download: bytes | None = None):
     payload = [
         {
             "tag_name": "v9.9.9",
@@ -337,7 +337,7 @@ def _fake_releases(binary: bytes, name: str):
             "html_url": "https://github.com/karimz1/dupster/releases/tag/v9.9.9",
             "assets": [
                 {"name": n, "browser_download_url": f"https://dl/{n}"}
-                for n in (name, up.CHECKSUMS_ASSET)
+                for n in (name, up.CHECKSUMS_ASSET, *other_assets)
             ],
         },
         {"tag_name": "v10.0.0-rc.1", "prerelease": True, "draft": False, "assets": []},
@@ -345,16 +345,29 @@ def _fake_releases(binary: bytes, name: str):
     sums = f"{hashlib.sha256(binary).hexdigest()}  {name}\n".encode()
     routes = {
         up.RELEASES_API: json.dumps(payload).encode(),
-        f"https://dl/{name}": binary,
+        f"https://dl/{name}": binary if download is None else download,
         f"https://dl/{up.CHECKSUMS_ASSET}": sums,
     }
     return lambda url: routes[url]
 
 
-def test_update_banner_opens_the_release_page_for_pip_installs(qtbot, make_ui, demo, desktop):
+@pytest.mark.parametrize("package", [None, "installed"], ids=["pip", "windows-installer"])
+def test_update_banner_opens_the_release_page(qtbot, make_ui, demo, desktop, package):
     root, _ = demo
-    fetch = _fake_releases(b"bin", "dupster-linux-amd64")
-    controller, window, warnings = make_ui(root, fetch=fetch)
+    fetch = _fake_releases(
+        b"bin", "dupster-setup-windows-amd64.exe", other_assets=("dupster-gui-windows-amd64.exe",)
+    )
+    requests = []
+
+    def record(url):
+        requests.append(url)
+        return fetch(url)
+
+    controller, window, warnings = make_ui(root, fetch=record)
+    env = {up.PACKAGE_ENV: package} if package else {}
+    controller.updater.kind = up.install_kind(frozen=bool(package), env=env)
+    if package:
+        controller.updater.platform = "win32"
     assert find(window, "updateBanner") is None
 
     controller.updater.check(False)
@@ -366,6 +379,7 @@ def test_update_banner_opens_the_release_page_for_pip_installs(qtbot, make_ui, d
     assert install.property("text") == "Get the update"
     click(window, install)
     assert desktop.urls == ["https://github.com/karimz1/dupster/releases/tag/v9.9.9"]
+    assert requests == [up.RELEASES_API]
 
     click(window, find(window, "updateDismissButton"))
     pump(200)
@@ -373,29 +387,99 @@ def test_update_banner_opens_the_release_page_for_pip_installs(qtbot, make_ui, d
     assert warnings == []
 
 
-def test_standalone_build_updates_itself(qtbot, make_ui, demo, tmp_path, desktop):
+@pytest.mark.parametrize(
+    "kind,system,machine,name",
+    [
+        (up.InstallKind.STANDALONE, "linux", "x86_64", "dupster-linux-amd64"),
+        (up.InstallKind.GUI_PORTABLE, "win32", "AMD64", "dupster-gui-windows-amd64.exe"),
+        (up.InstallKind.GUI_PORTABLE, "win32", "ARM64", "dupster-gui-windows-arm64.exe"),
+    ],
+)
+def test_self_updater_uses_the_matching_asset(
+    qtbot, make_ui, demo, tmp_path, desktop, monkeypatch, kind, system, machine, name
+):
     root, _ = demo
-    name = up.asset_name("linux", "x86_64")
-    controller, window, _ = make_ui(root, fetch=_fake_releases(b"NEW BINARY", name))
+    fetch = _fake_releases(
+        b"NEW BINARY",
+        name,
+        other_assets=("dupster-setup-windows-amd64.exe", "dupster-windows-amd64.exe"),
+    )
+    controller, window, warnings = make_ui(root, fetch=fetch)
     updater = controller.updater
-    target = tmp_path / "dupster-linux-amd64"
+    target = tmp_path / name
     target.write_bytes(b"OLD")
     restarted = []
-    updater.kind, updater.platform, updater.target = up.InstallKind.STANDALONE, "linux", str(target)
+    updater.kind, updater.platform, updater.target = kind, system, str(target)
     updater.restart = restarted.append
-    up_asset = up.asset_name
-    try:
-        up.asset_name = lambda system=None, machine=None: name
-        updater.check(False)
-        qtbot.waitUntil(lambda: updater.state == "available", timeout=20_000)
-        pump(100)
-        assert find(window, "updateInstallButton").property("text") == "Update now"
-        click(window, find(window, "updateInstallButton"))
-        qtbot.waitUntil(lambda: bool(restarted), timeout=20_000)
-    finally:
-        up.asset_name = up_asset
+    monkeypatch.setattr(up.platform, "machine", lambda: machine)
+    updater.check(False)
+    qtbot.waitUntil(lambda: updater.state == "available", timeout=20_000)
+    assert find(window, "updateInstallButton").property("text") == "Update now"
+    click(window, find(window, "updateInstallButton"))
+    qtbot.waitUntil(lambda: updater.state == "installed", timeout=20_000)
     assert target.read_bytes() == b"NEW BINARY"
     assert restarted == [str(target)]
+    if system == "win32":
+        assert target.with_suffix(".exe.old").read_bytes() == b"OLD"
+    assert desktop.urls == [] and warnings == []
+
+
+def test_portable_checksum_failure_keeps_the_app(
+    qtbot, make_ui, demo, tmp_path, desktop, monkeypatch
+):
+    root, _ = demo
+    name = "dupster-gui-windows-amd64.exe"
+    controller, window, _ = make_ui(
+        root, fetch=_fake_releases(b"NEW BINARY", name, download=b"invalid download")
+    )
+    target = tmp_path / name
+    target.write_bytes(b"OLD")
+    updater = controller.updater
+    updater.kind, updater.platform, updater.target = (
+        up.InstallKind.GUI_PORTABLE,
+        "win32",
+        str(target),
+    )
+    monkeypatch.setattr(up.platform, "machine", lambda: "AMD64")
+    restarted = []
+    updater.restart = restarted.append
+
+    updater.check(False)
+    qtbot.waitUntil(lambda: updater.state == "available", timeout=20_000)
+    click(window, find(window, "updateInstallButton"))
+    qtbot.waitUntil(lambda: bool(desktop.urls), timeout=20_000)
+    assert desktop.urls == ["https://github.com/karimz1/dupster/releases/tag/v9.9.9"]
+    assert updater.state == "available"
+    assert target.read_bytes() == b"OLD"
+    assert not restarted
+
+
+@pytest.mark.parametrize(
+    "result,started", [(True, True), (False, False), ((True, 42), True), ((False, 0), False)]
+)
+def test_update_restart_resets_frozen_environment(monkeypatch, result, started):
+    from unittest.mock import Mock
+
+    from dupster.ui.gui import updater
+
+    process = Mock()
+    process.startDetached.return_value = result
+    process.errorString.return_value = "launch failed"
+    app = Mock()
+    monkeypatch.setattr(updater, "QProcess", lambda: process)
+    monkeypatch.setattr(updater, "QCoreApplication", app)
+
+    if started:
+        updater.restart_into("Dupster.exe")
+        app.quit.assert_called_once_with()
+    else:
+        with pytest.raises(up.UpdateError, match="launch failed"):
+            updater.restart_into("Dupster.exe")
+        app.quit.assert_not_called()
+    process.setProgram.assert_called_once_with("Dupster.exe")
+    process.setArguments.assert_called_once_with(["gui"])
+    environment = process.setProcessEnvironment.call_args.args[0]
+    assert environment.value("PYINSTALLER_RESET_ENVIRONMENT") == "1"
 
 
 def test_update_check_failure_is_silent_and_can_be_turned_off(qtbot, make_ui, demo, settings):
