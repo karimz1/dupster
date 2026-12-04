@@ -53,8 +53,10 @@ def demo(tmp_path, qapp):
 
 def _scan(qtbot, window, controller):
     click(window, find(window, "startScanButton"))
-    qtbot.waitUntil(lambda: controller.page == "results", timeout=20_000)
-    pump(300)
+    stack = find(window, "pageStack")
+    qtbot.waitUntil(
+        lambda: controller.page == "results" and not stack.property("busy"), timeout=20_000
+    )
 
 
 def _group_for(controller, path):
@@ -190,6 +192,7 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
 
     filter_box = find(window, "extensionFilter")
     click(window, filter_box)
+    qtbot.waitUntil(lambda: find(window, "extensionOption_.png") is not None)
     for extension in ("png", "psd", "tiff"):
         assert find(window, f"extensionOption_.{extension}") is not None
     for extension in ("PNG", "mp4", "gif"):
@@ -231,6 +234,7 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
     window.resize(800, 600)
     pump(200)
     click(window, filter_box)
+    qtbot.waitUntil(lambda: find(window, "extensionOption_.png") is not None)
     click(window, find(window, "extensionOption_.png"))
     click(window, filter_box)
     assert controller.filterExtensions == [".png"]
