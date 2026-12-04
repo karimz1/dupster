@@ -301,6 +301,7 @@ ApplicationWindow {
 
     StackView {
         id: stack
+        objectName: "pageStack"
         anchors.top: banner.bottom
         anchors.left: parent.left
         anchors.right: parent.right

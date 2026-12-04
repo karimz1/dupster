@@ -102,9 +102,11 @@ def test_same_head_and_edges_different_middle_is_not_duplicate(tmp_path):
     # Change a byte at 1/4 through, which no probe reads.
     a[size // 4] = ord("A")
     b[size // 4] = ord("B")
-    write(tmp_path / "a.bin", bytes(a))
-    write(tmp_path / "b.bin", bytes(b))
-    assert scan(str(tmp_path)) == {}
+    a_path = write(tmp_path / "a.bin", bytes(a))
+    b_path = write(tmp_path / "b.bin", bytes(b))
+    times = a_path.stat()
+    os.utime(b_path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    assert scan(str(tmp_path), workers=1) == {}
 
 
 def test_identical_large_files_are_found(tmp_path):

@@ -21,12 +21,15 @@ class FileEntry:
     @property
     def inode_key(self) -> tuple:
         """Identifies the physical data behind this path. Hardlinks share it."""
+        # Windows DirEntry.stat() can leave the inode unset.
+        if not self.ino:
+            return (self.path,)
         return (self.dev, self.ino)
 
     @property
     def cache_key(self) -> tuple:
         """Identity for the hash cache. Any edit changes size or mtime."""
-        return (self.dev, self.ino, self.size, self.mtime_ns)
+        return (*self.inode_key, self.size, self.mtime_ns)
 
 
 @dataclass

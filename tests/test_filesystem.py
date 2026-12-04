@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 
 from dupster.infrastructure import filesystem
 from dupster.infrastructure.filesystem import get_mtime_str, get_size, list_files, open_file
@@ -37,6 +38,7 @@ def test_open_file_launches_detached_on_macos(monkeypatch, tmp_path):
         return object()
 
     monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(filesystem, "os", SimpleNamespace(name="posix"))
     monkeypatch.setattr(filesystem.subprocess, "Popen", popen)
 
     assert open_file(str(path))

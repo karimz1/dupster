@@ -125,7 +125,8 @@ def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
     pump(300)
     click(window, find(window, "confirmMoveButton"))
     qtbot.waitUntil(lambda: controller.page == "done", timeout=20_000)
-    pump(300)
+    stack = find(window, "pageStack")
+    qtbot.waitUntil(lambda: not stack.property("busy") and not dialog.property("visible"))
     assert set(desktop.trashed) == marked
     assert all(os.path.exists(paths[k]) for k in ("photo_new", "sunset_copy", "notes_copy"))
     assert not os.path.exists(paths["photo_old"])
