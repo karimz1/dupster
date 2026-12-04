@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+First major stable release of Dupster.
+
+### Added
+- Desktop app: multi-select extension filter in Review while keeping scroll position when marking or filtering files.
+- Desktop app: scrollable details dialog for skipped cleanup items and clearer Trash cleanup notifications.
+- Documentation & community files: `CODE_OF_CONDUCT.md`, `SECURITY.md`, and split `docs/` pages (`cli-and-tui.md`, `screenshots.md`, `faq.md`).
+
+### Changed
+- Desktop app: improved layout responsiveness on smaller and narrower windows so action bars, previews, and dialogs remain accessible.
+- Windows packaging: added `-Installer` support to `build.ps1` and website/download metadata (`dupster.karimzouine.com`).
+
+### Fixed
+- Desktop app: `dupster gui --self-test` exits cleanly via `app.exit(...)` without leaving a stray Qt Quit event that broke subsequent `QEventLoop` waits.
+
 ## [0.3.0] - 2026-12-04
 
 Includes the desktop file extension filter introduced in 0.2.1. In Review, choose an extension from the duplicate scan results to narrow the results and the files selected for the Trash.

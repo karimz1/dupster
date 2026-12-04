@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dupster-cli"
-version = "0.3.0"
+version = "1.0.0"
 description = "Modern CLI to find and clean up duplicate files with an interactive TUI"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -16,7 +16,7 @@ maintainers = [
 ]
 keywords = ["duplicate", "files", "tui", "cli", "gui", "desktop", "deduplication", "cleanup", "finder"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Environment :: X11 Applications :: Qt",
     "Intended Audience :: Developers",
