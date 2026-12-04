@@ -243,11 +243,7 @@ Version `0.0.8` hat Dupster deutlich beschleunigt, weil Dateien, die keine Dupli
 
 Im erzeugten Benchmark liest Dupster 7,2× weniger Dateidaten, ein warmer erneuter Scan in derselben Sitzung dauert 0,30 s.
 
-Den Leistungsanspruch kannst du lokal prüfen:
-
-```bash
-uv run tools/benchmark.py --generate temp/bench --files 8000
-```
+Die Anleitung zum [lokalen Scanner-Benchmark](DEVELOPMENT.md#scanner-benchmarks) ist auf Englisch.
 
 #### Hinweise
 
@@ -267,46 +263,7 @@ uv run tools/benchmark.py --generate temp/bench --files 8000
 
 ## Entwicklung
 
-Entwicklung und Builds erfordern Python 3.15 oder neuer. Das Repository und GitHub Actions verwenden die genaue Version aus [`.python-version`](.python-version). Fehlt sie lokal, kann `uv sync` sie herunterladen.
-
-```bash
-uv sync --extra dev
-uv run pytest -v
-uv sync --extra dev --extra gui --extra gui-test   # Desktop-App und ihre UI-Tests
-QT_QPA_PLATFORM=offscreen uv run pytest tests/gui -v
-uv run tools/generate_gui_demo.py temp/demo-home     # braucht Pillow
-xvfb-run -a uv run tools/gui_screenshots.py temp/demo-home temp/screenshots
-uv run tools/i18n.py update && uv run tools/i18n.py release   # nach Änderungen am UI-Text
-uv pip install pyinstaller && uv run tools/build_gui.py       # Desktop-App für dieses Betriebssystem
-uv run tools/benchmark.py ~/Downloads
-uv run tools/benchmark.py --generate temp/bench --files 8000
-```
-
-Die Scanner-Tests vergleichen die gestufte Pipeline mit einer Brute-Force-Referenz über erzeugte, absichtlich schwierige Verzeichnisbäume.
-
-Für ein eigenständiges Executable Python 3.15 oder neuer mit PyInstaller verwenden. Das fertige Executable enthält Python.
-
-Unter Windows im Stammverzeichnis des Repositories in PowerShell mit installiertem `uv` ausführen:
-
-```powershell
-.\build.ps1
-```
-
-Das Skript richtet die festgelegte Python-Version ein, installiert PyInstaller und baut und testet die EXE in `dist\`.
-
-Wenn die PowerShell-Ausführungsrichtlinie das Skript blockiert, diesmal mit einer Richtlinieüberschreibung starten:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-Unter Linux und macOS im Stammverzeichnis des Repositories mit installiertem `uv` ausführen:
-
-```bash
-bash build.sh
-```
-
-Das Ergebnis liegt in `dist/` als `dupster-<os>-<arch>`. Der Workflow [Standalone Binaries](.github/workflows/standalone-binaries.yml) verwendet dieselben Skripte, um alle sechs Ziele bei Release-Tags zu bauen. Zum Testen der Paketierung kannst du ihn im Tab Actions manuell starten.
+Die englische [Entwicklungsanleitung](DEVELOPMENT.md) beschreibt Builds, Tests und Übersetzungen. Dort steht auch, wie du den [Windows-Installer mit NSIS erstellst](DEVELOPMENT.md#windows-installer).
 
 ## Unterstützung und Autor
 
