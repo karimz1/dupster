@@ -243,11 +243,7 @@ Version `0.0.8` made Dupster much faster by avoiding full reads for files that c
 
 On the generated benchmark, Dupster reads 7.2x less file data and a warm in-session rescan takes 0.30 s.
 
-You can test the performance claim locally:
-
-```bash
-uv run tools/benchmark.py --generate temp/bench --files 8000
-```
+See how to [run the scanner benchmark locally](DEVELOPMENT.md#scanner-benchmarks).
 
 #### Notes
 
@@ -267,46 +263,7 @@ uv run tools/benchmark.py --generate temp/bench --files 8000
 
 ## Development
 
-Development and builds require Python 3.15 or newer. The repository and GitHub Actions use the exact version pinned in [`.python-version`](.python-version). If it's missing locally, `uv sync` can download it.
-
-```bash
-uv sync --extra dev
-uv run pytest -v
-uv sync --extra dev --extra gui --extra gui-test   # desktop app and its UI tests
-QT_QPA_PLATFORM=offscreen uv run pytest tests/gui -v
-uv run tools/generate_gui_demo.py temp/demo-home     # needs Pillow
-xvfb-run -a uv run tools/gui_screenshots.py temp/demo-home temp/screenshots
-uv run tools/i18n.py update && uv run tools/i18n.py release   # after changing UI text
-uv pip install pyinstaller && uv run tools/build_gui.py       # desktop app for this OS
-uv run tools/benchmark.py ~/Downloads
-uv run tools/benchmark.py --generate temp/bench --files 8000
-```
-
-The scanner tests compare the staged pipeline against a brute-force reference over generated adversarial trees.
-
-To build a standalone executable, use Python 3.15 or newer with PyInstaller. The finished executable bundles Python.
-
-On Windows, run this from the repository root in PowerShell with `uv` installed:
-
-```powershell
-.\build.ps1
-```
-
-The script sets up the pinned Python version, installs PyInstaller, and builds and smoke-tests the EXE in `dist\`.
-
-If your PowerShell execution policy blocks the script, run it with a policy override for this invocation:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-On Linux and macOS, run this from the repository root with `uv` installed:
-
-```bash
-bash build.sh
-```
-
-The result is written to `dist/` as `dupster-<os>-<arch>`. The [Standalone Binaries](.github/workflows/standalone-binaries.yml) workflow uses these same scripts to build all six targets on release tags. Run it manually from the Actions tab to try the packaging.
+See the [development guide](DEVELOPMENT.md) for builds, tests, and translations, including how to [build the Windows installer with NSIS](DEVELOPMENT.md#windows-installer).
 
 ## Support and author
 
