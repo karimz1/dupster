@@ -22,7 +22,7 @@ Dupster 通过 **SHA-256** 校验文件内容来查找完全相同的重复文�
 
 ## 下载
 
-**便捷下载：** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)**（自动识别你的系统）— 或直接前往[最新发布页面](https://github.com/karimz1/dupster/releases/latest)下载独立包（内置 Python、Qt 和字体）。
+**便捷下载：** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)**（按系统和版本直观选择）— 或直接前往[最新发布页面](https://github.com/karimz1/dupster/releases/latest)下载独立包（内置 Python、Qt 和字体）。
 
 | 系统 | 下载 | 说明 |
 | --- | --- | --- |

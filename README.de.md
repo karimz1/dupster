@@ -22,7 +22,7 @@ Dupster findet exakt identische Dateien und Fotos anhand ihres Inhalts per **SHA
 
 ## Download
 
-**Einfacher Download:** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** (erkennt dein System automatisch) — oder direkt die eigenständige Datei aus dem [aktuellen Release](https://github.com/karimz1/dupster/releases/latest) laden (Python, Qt und Schriften sind enthalten).
+**Einfacher Download:** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** (übersichtliche Auswahl nach System & Version) — oder direkt eine Datei aus dem [aktuellen Release](https://github.com/karimz1/dupster/releases/latest) laden (Python, Qt und Schriften sind bereits enthalten).
 
 | System | Download | Hinweise |
 | --- | --- | --- |

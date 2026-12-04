@@ -22,7 +22,7 @@ Dupster finds exact duplicate files and photos by content using **SHA-256** (nev
 
 ## Download
 
-**Easy download:** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** (auto-detects your OS) — or pick a standalone build directly from the [latest release](https://github.com/karimz1/dupster/releases/latest) (Python, Qt, and fonts are bundled).
+**Easy download:** **[dupster.karimzouine.com/download](https://dupster.karimzouine.com/download)** (simple OS & build picker) — or grab a file directly from the [latest release](https://github.com/karimz1/dupster/releases/latest) (Python, Qt, and fonts are bundled).
 
 | Platform | Download | Notes |
 | --- | --- | --- |
