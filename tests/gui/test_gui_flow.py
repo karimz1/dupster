@@ -196,6 +196,7 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
         assert find(window, f"extensionOption_.{extension}") is None
     click(window, find(window, "extensionOption_.png"))
     assert filter_box.property("displayText") == "Custom · .png"
+    assert find(window, "extensionOption_.png").property("checked")
     assert not find(window, "filter_image").property("selected")
     assert controller.appliedSetup["kind"] == "image"
     assert controller.visibleGroupCount == 1
@@ -203,16 +204,36 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
     assert controller.markedPreview[0]["name"] == "copy.PNG"
     assert not next(f for f in controller.currentFiles if f["path"] == mixed_copy)["canMark"]
 
-    click(window, filter_box)
+    click(window, find(window, "extensionOption_.psd"))
+    assert filter_box.property("displayText") == "Custom · .png, .psd"
+    assert find(window, "extensionOption_.png").property("checked")
+    assert find(window, "extensionOption_.psd").property("checked")
+    assert controller.visibleGroupCount == 2
+    assert controller.markedCount == 3
+
+    click(window, find(window, "extensionOption_.psd"))
+    assert not find(window, "extensionOption_.psd").property("checked")
+    assert controller.visibleGroupCount == 1
+    assert controller.markedCount == 1
+
+    click(window, find(window, "extensionOption_.png"))
+    assert not find(window, "extensionOption_.png").property("checked")
+    assert find(window, "extensionOption_all").property("checked")
+    assert find(window, "filter_image").property("selected")
+
+    click(window, find(window, "extensionOption_.tiff"))
     click(window, find(window, "extensionOption_all"))
     assert find(window, "filter_image").property("selected")
     assert controller.visibleGroupCount == 3
     assert controller.markedCount == 4
+    click(window, filter_box)
 
     window.resize(800, 600)
     pump(200)
     click(window, filter_box)
     click(window, find(window, "extensionOption_.png"))
+    click(window, filter_box)
+    assert controller.filterExtensions == [".png"]
     click(window, find(window, "moveToTrashButton"))
     pump(300)
     click(window, find(window, "confirmMoveButton"))

@@ -1,24 +1,26 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-ComboBox {
+Button {
     id: filter
     objectName: "extensionFilter"
 
-    readonly property bool custom: backend.filterKind === "custom"
+    readonly property var selection: backend.filterExtensions
+    readonly property bool custom: selection.length > 0
     readonly property color foreground: custom ? Theme.accent : Theme.text
+    readonly property string displayText: custom
+        ? qsTr("Custom · %1").arg(selection.map(extensionLabel).join(", "))
+        : qsTr("Extensions")
     function extensionLabel(extension) {
         return extension || qsTr("No extension")
     }
 
     visible: backend.groups.extensions.length > 0 || custom
-    model: [{ value: "all", label: qsTr("All extensions") }].concat(
-        backend.groups.extensions.map(extension => ({ value: extension, label: extensionLabel(extension) })))
-    textRole: "label"
-    valueRole: "value"
-    currentIndex: indexOfValue(backend.filterExtension)
-    displayText: custom ? qsTr("Custom · %1").arg(extensionLabel(backend.filterExtension)) : qsTr("Extensions")
-    onActivated: (index) => backend.setFilterExtension(valueAt(index))
+    text: displayText
+    onClicked: {
+        if (menu.visible) menu.close()
+        else menu.open()
+    }
 
     implicitWidth: Math.min(220, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: 34
@@ -38,7 +40,7 @@ ComboBox {
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
-    indicator: Icon {
+    Icon {
         x: filter.width - width - 10
         y: (filter.height - height) / 2
         name: "chevron-down"
@@ -51,41 +53,77 @@ ComboBox {
         border.color: filter.custom || filter.visualFocus ? Theme.accent : Theme.border
     }
 
-    delegate: ItemDelegate {
-        id: option
-        required property int index
-        required property var modelData
-        objectName: "extensionOption_" + modelData.value
-        width: filter.popup.availableWidth
-        height: 36
-        text: modelData.label
-        highlighted: index === filter.highlightedIndex
-        hoverEnabled: true
-        contentItem: Text {
-            text: option.text
-            font: filter.font
-            color: option.index === filter.currentIndex ? Theme.accent : Theme.text
-            elide: Text.ElideRight
-            verticalAlignment: Text.AlignVCenter
+    Popup {
+        id: menu
+        y: {
+            const overlay = Overlay.overlay
+            if (filter.parent && overlay) {
+                const bottom = filter.parent.mapToItem(overlay, filter.x, filter.y + filter.height).y
+                if (bottom + height + margins + 6 > overlay.height) return -height - 6
+            }
+            return filter.height + 6
         }
-        background: Rectangle {
-            radius: 8
-            color: option.highlighted || option.hovered ? Theme.surfaceHover : "transparent"
-        }
-    }
-
-    popup: Popup {
-        y: filter.height + 6
         width: Math.max(filter.width, 180)
-        height: Math.min(filter.count * 36 + topPadding + bottomPadding, 260)
+        height: Math.min(options.count * 36 + topPadding + bottomPadding, 260)
         padding: 6
         margins: 8
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         background: Card { radius: 14; shadowStrength: 1.4 }
         contentItem: ListView {
+            id: options
             clip: true
-            model: filter.popup.visible ? filter.delegateModel : null
-            currentIndex: filter.highlightedIndex
+            focus: true
+            model: ["all"].concat(backend.groups.extensions)
             ScrollBar.vertical: AppScrollBar { }
+            Keys.onReturnPressed: if (currentItem) currentItem.clicked()
+            Keys.onSpacePressed: if (currentItem) currentItem.clicked()
+
+            delegate: CheckDelegate {
+                id: option
+                required property string modelData
+                readonly property bool reset: modelData === "all"
+                objectName: "extensionOption_" + modelData
+                width: options.width
+                height: 36
+                leftPadding: 10
+                rightPadding: 36
+                text: reset ? qsTr("All extensions") : filter.extensionLabel(modelData)
+                checked: reset ? !filter.custom : filter.selection.includes(modelData)
+                nextCheckState: () => checkState
+                highlighted: ListView.isCurrentItem && options.activeFocus
+                hoverEnabled: true
+                onClicked: {
+                    if (reset) backend.clearFilterExtensions()
+                    else backend.toggleFilterExtension(modelData)
+                }
+
+                contentItem: Text {
+                    text: option.text
+                    font: filter.font
+                    color: option.checked ? Theme.accent : Theme.text
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+                indicator: Rectangle {
+                    x: option.width - width - 10
+                    y: (option.height - height) / 2
+                    width: 18; height: 18; radius: 5
+                    color: option.checked ? Theme.accent : Theme.surface
+                    border.color: option.checked ? Theme.accent : Theme.borderStrong
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: option.checked
+                        name: "check"
+                        size: 13
+                        color: Theme.textOnAccent
+                    }
+                }
+                background: Rectangle {
+                    radius: 8
+                    color: option.highlighted || option.hovered || option.visualFocus ? Theme.surfaceHover : "transparent"
+                }
+            }
         }
     }
 }
