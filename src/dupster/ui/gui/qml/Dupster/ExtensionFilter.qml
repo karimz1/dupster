@@ -6,16 +6,17 @@ Button {
     objectName: "extensionFilter"
 
     readonly property var selection: backend.filterExtensions
-    readonly property bool custom: selection.length > 0
+    readonly property var available: backend.groups.extensions
+    readonly property bool custom: backend.filterKind === "custom"
     readonly property color foreground: custom ? Theme.accent : Theme.text
-    readonly property string displayText: custom
+    readonly property string displayText: custom && selection.length > 0
         ? qsTr("Custom · %1").arg(selection.map(extensionLabel).join(", "))
         : qsTr("Extensions")
     function extensionLabel(extension) {
         return extension || qsTr("No extension")
     }
 
-    visible: backend.groups.extensions.length > 0 || custom
+    visible: available.length > 0
     text: displayText
     onClicked: {
         if (menu.visible) menu.close()
@@ -74,7 +75,7 @@ Button {
             id: options
             clip: true
             focus: true
-            model: ["all"].concat(backend.groups.extensions)
+            model: ["all"].concat(filter.available)
             ScrollBar.vertical: AppScrollBar { }
             Keys.onReturnPressed: if (currentItem) currentItem.clicked()
             Keys.onSpacePressed: if (currentItem) currentItem.clicked()
@@ -82,19 +83,19 @@ Button {
             delegate: CheckDelegate {
                 id: option
                 required property string modelData
-                readonly property bool reset: modelData === "all"
+                readonly property bool isAll: modelData === "all"
                 objectName: "extensionOption_" + modelData
                 width: options.width
                 height: 36
                 leftPadding: 10
                 rightPadding: 36
-                text: reset ? qsTr("All extensions") : filter.extensionLabel(modelData)
-                checked: reset ? !filter.custom : filter.selection.includes(modelData)
+                text: isAll ? qsTr("All extensions") : filter.extensionLabel(modelData)
+                checked: isAll ? filter.selection.length === filter.available.length : filter.selection.includes(modelData)
                 nextCheckState: () => checkState
                 highlighted: ListView.isCurrentItem && options.activeFocus
                 hoverEnabled: true
                 onClicked: {
-                    if (reset) backend.clearFilterExtensions()
+                    if (isAll) backend.toggleAllFilterExtensions()
                     else backend.toggleFilterExtension(modelData)
                 }
 

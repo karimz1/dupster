@@ -190,6 +190,38 @@ def test_purge_shows_why_a_copy_was_skipped(qtbot, make_ui, demo, desktop):
     assert warnings == []
 
 
+def test_review_keeps_scroll_position_when_marking_and_selecting_files(qtbot, make_ui, tmp_path):
+    root = tmp_path / "files"
+    for group in range(3):
+        for copy in range(12 if group == 2 else 2):
+            path = root / f"group-{group}-copy-{copy:02}.txt"
+            _write(path, bytes([group]) * 1000, 1_000_000 + copy)
+
+    controller, window, warnings = make_ui(root)
+    window.resize(1200, 740)
+    _scan(qtbot, window, controller)
+    controller.setSortMode("name")
+    pump(150)
+
+    results = find(window, "resultsList")
+    assert results.property("contentHeight") > results.height()
+    results.setProperty("contentY", results.property("contentHeight") - results.height() - 10)
+    pump(150)
+    offset = results.property("contentY")
+    assert offset > 200
+
+    path = str(root / "group-2-copy-10.txt")
+    assert controller.currentPath != path and path in controller._marked
+    click(window, find(window, f"markResultFile_{path}"))
+    assert path not in controller._marked
+    assert results.property("contentY") == pytest.approx(offset, abs=1)
+
+    click(window, find(window, f"resultFile_{path}"), x_ratio=0.25)
+    assert controller.currentPath == path
+    assert results.property("contentY") == pytest.approx(offset, abs=1)
+    assert warnings == []
+
+
 def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, desktop):
     root = tmp_path / "photos"
     png = _png("#38bdf8")
@@ -215,10 +247,18 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
     filter_box = find(window, "extensionFilter")
     click(window, filter_box)
     qtbot.waitUntil(lambda: find(window, "extensionOption_.png") is not None)
-    for extension in ("png", "psd", "tiff"):
-        assert find(window, f"extensionOption_.{extension}") is not None
+    option_names = ("all", ".png", ".psd", ".tiff")
+    assert all(find(window, f"extensionOption_{name}").property("checked") for name in option_names)
     for extension in ("PNG", "mp4", "gif"):
         assert find(window, f"extensionOption_.{extension}") is None
+
+    click(window, find(window, "extensionOption_all"))
+    assert not any(
+        find(window, f"extensionOption_{name}").property("checked") for name in option_names
+    )
+    assert controller.visibleGroupCount == controller.markedCount == 0
+    assert not find(window, "moveToTrashButton").property("enabled")
+
     click(window, find(window, "extensionOption_.png"))
     assert filter_box.property("displayText") == "Custom · .png"
     assert find(window, "extensionOption_.png").property("checked")
@@ -243,20 +283,27 @@ def test_review_filters_extensions_from_photo_scan(qtbot, make_ui, tmp_path, des
 
     click(window, find(window, "extensionOption_.png"))
     assert not find(window, "extensionOption_.png").property("checked")
-    assert find(window, "extensionOption_all").property("checked")
-    assert find(window, "filter_image").property("selected")
+    assert not find(window, "extensionOption_all").property("checked")
+    assert controller.visibleGroupCount == 0
 
     click(window, find(window, "extensionOption_.tiff"))
     click(window, find(window, "extensionOption_all"))
+    assert all(find(window, f"extensionOption_{name}").property("checked") for name in option_names)
     assert find(window, "filter_image").property("selected")
     assert controller.visibleGroupCount == 3
     assert controller.markedCount == 4
+    click(window, find(window, "extensionOption_.tiff"))
+    assert not find(window, "extensionOption_all").property("checked")
+    assert controller.filterExtensions == [".png", ".psd"]
+    click(window, find(window, "extensionOption_.tiff"))
+    assert find(window, "extensionOption_all").property("checked")
     click(window, filter_box)
 
     window.resize(800, 600)
     pump(200)
     click(window, filter_box)
     qtbot.waitUntil(lambda: find(window, "extensionOption_.png") is not None)
+    click(window, find(window, "extensionOption_all"))
     click(window, find(window, "extensionOption_.png"))
     click(window, filter_box)
     assert controller.filterExtensions == [".png"]

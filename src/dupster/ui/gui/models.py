@@ -109,7 +109,8 @@ class GroupModel(QAbstractListModel):
         self._extensions: list[str] = []
         self._text = ""
         self._kind = "all"
-        self._filter_extensions: frozenset[str] = frozenset()
+        # None allows every extension. An empty set allows none.
+        self._filter_extensions: frozenset[str] | None = None
         self._sort = "size"
 
     # -- Qt model API -----------------------------------------------------
@@ -197,14 +198,14 @@ class GroupModel(QAbstractListModel):
             self._extensions = extensions
             self.extensionsChanged.emit()
 
-    def set_filter(self, text: str, kind: str, extensions: frozenset[str] = frozenset()) -> None:
+    def set_filter(self, text: str, kind: str, extensions: frozenset[str] | None = None) -> None:
         self._text = text.strip().lower()
         self._kind = kind or "all"
         self._filter_extensions = extensions
         self._rebuild()
 
     def can_mark(self, path: str) -> bool:
-        return not self._filter_extensions or _extension(path) in self._filter_extensions
+        return self._filter_extensions is None or _extension(path) in self._filter_extensions
 
     def is_marked(self, path: str) -> bool:
         return path in self._marked and self.can_mark(path)
@@ -214,7 +215,7 @@ class GroupModel(QAbstractListModel):
         self._rebuild()
 
     def _accepts(self, g: GuiGroup) -> bool:
-        if self._filter_extensions:
+        if self._filter_extensions is not None:
             if not any(self.can_mark(f.path) for f in g.files):
                 return False
         elif self._kind != "all" and g.kind.value != self._kind:

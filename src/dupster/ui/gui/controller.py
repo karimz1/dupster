@@ -357,7 +357,7 @@ class Controller(QObject):
         self._scan_seconds = 0.0
         self._filter_text = ""
         self._filter_kind = "all"
-        self._filter_extensions: frozenset[str] = frozenset()
+        self._filter_extensions: frozenset[str] | None = None
         self._sort = "size"
         self._view = "list"
         self._current_group = 0
@@ -861,7 +861,7 @@ class Controller(QObject):
         self._marked.clear()
         self._filter_text = ""
         self._filter_kind = self._scanned_setup[1] if self._scanned_setup else "all"
-        self._filter_extensions = frozenset()
+        self._filter_extensions = None
         self._model.set_filter("", self._filter_kind)
         self._model.set_groups(groups)
         self._rule = DEFAULT_RULE.value
@@ -903,7 +903,7 @@ class Controller(QObject):
 
     @Property(int, notify=resultsChanged)
     def markedCount(self) -> int:  # noqa: N802
-        if not self._filter_extensions:
+        if self._filter_extensions is None:
             return len(self._marked)
         return sum(1 for path in self._marked if self._model.can_mark(path))
 
@@ -935,11 +935,13 @@ class Controller(QObject):
 
     @Property(str, notify=viewChanged)
     def filterKind(self) -> str:  # noqa: N802
-        return "custom" if self._filter_extensions else self._filter_kind
+        return self._filter_kind if self._filter_extensions is None else "custom"
 
     @Property("QStringList", notify=viewChanged)
     def filterExtensions(self) -> list[str]:  # noqa: N802
-        return sorted(self._filter_extensions)
+        if self._filter_extensions is None:
+            return self._model.extensions
+        return sorted(self._filter_extensions.intersection(self._model.extensions))
 
     @Property(str, notify=viewChanged)
     def sortMode(self) -> str:  # noqa: N802
@@ -953,19 +955,22 @@ class Controller(QObject):
     @Slot(str)
     def setFilterKind(self, kind: str) -> None:  # noqa: N802
         self._filter_kind = kind
-        self._filter_extensions = frozenset()
+        self._filter_extensions = None
         self._refilter()
 
     @Slot(str)
     def toggleFilterExtension(self, extension: str) -> None:  # noqa: N802
-        if extension not in self._model.extensions:
+        available = frozenset(self._model.extensions)
+        if extension not in available:
             return
-        self._filter_extensions ^= {extension}
+        selected = frozenset(self.filterExtensions) ^ {extension}
+        self._filter_extensions = None if selected == available else selected
         self._refilter()
 
     @Slot()
-    def clearFilterExtensions(self) -> None:  # noqa: N802
-        self._filter_extensions = frozenset()
+    def toggleAllFilterExtensions(self) -> None:  # noqa: N802
+        all_selected = len(self.filterExtensions) == len(self._model.extensions)
+        self._filter_extensions = frozenset() if all_selected else None
         self._refilter()
 
     @Slot(str)
@@ -1200,7 +1205,7 @@ class Controller(QObject):
 
     def _plan(self) -> list:
         marked = self._marked
-        if self._filter_extensions:
+        if self._filter_extensions is not None:
             marked = {path for path in marked if self._model.can_mark(path)}
         return plan_from_marks(
             ((g.index, [f.path for f in g.files], g.size) for g in self._model.groups),
@@ -1290,6 +1295,7 @@ class Controller(QObject):
             self._marked.difference_update(removed)
             self._model.drop_paths(removed)
             self._sync_visible_selection()
+            self.viewChanged.emit()
             self.resultsChanged.emit()
             self.selectionChanged.emit()
         self.removalChanged.emit()
