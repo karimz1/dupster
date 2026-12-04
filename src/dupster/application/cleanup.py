@@ -257,6 +257,7 @@ def execute_plan(
 # ------------------------------------------------------------ free up space
 _FILE_MISSING_FROM_TRASH = "This file is no longer in the Trash."
 _FOLDER_MISSING_FROM_TRASH = "This folder is no longer in the Trash."
+TRASH_ACCESS_DENIED = "Access to this item in the Trash was denied."
 _WINDOWS_FILE_LOCK_ERRORS = (32, 33)  # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
 
 
@@ -267,6 +268,7 @@ class PurgeReport:
     bytes_freed: int = 0
     removed_folders: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)  # original paths already gone from the Trash
+    failed_folder_count: int = 0
 
 
 def _parts(path: str) -> list[str]:
@@ -329,6 +331,13 @@ def _still_ours(entry: TrashedFile) -> Optional[str]:
     return None
 
 
+def _purge_error(exc: Exception, fallback: str) -> str:
+    winerror = getattr(exc, "winerror", None)
+    if winerror == 5 or (winerror is None and isinstance(exc, PermissionError)):
+        return TRASH_ACCESS_DENIED
+    return str(exc) or fallback
+
+
 def _purge_file(entry: TrashedFile, delete: Callable[[str], None]) -> Optional[str]:
     for delay in (0, 0.15):
         if delay:
@@ -343,7 +352,7 @@ def _purge_file(entry: TrashedFile, delete: Callable[[str], None]) -> Optional[s
         except Exception as exc:  # noqa: BLE001 - report the OS error or a custom deleter's error
             if not delay and getattr(exc, "winerror", None) in _WINDOWS_FILE_LOCK_ERRORS:
                 continue
-            return str(exc) or exc.__class__.__name__
+            return _purge_error(exc, exc.__class__.__name__)
         return None
 
 
@@ -366,6 +375,7 @@ def purge_trashed(
             report.missing.append(entry.original)
         elif problem is not None:
             report.failed.append((entry.original, problem))
+            report.failed_folder_count += int(entry.is_dir)
         elif entry.is_dir:
             report.removed_folders.append(entry.original)
         else:
@@ -493,7 +503,7 @@ def _purge_folder(entry: TrashedFile) -> Optional[str]:
     except FileNotFoundError:
         return _FOLDER_MISSING_FROM_TRASH
     except OSError as exc:
-        return str(exc) or "The Trash could not be read."
+        return _purge_error(exc, "The Trash could not be read.")
     if not stat.S_ISDIR(st.st_mode):
         return "This is not a folder any more."
     try:
@@ -503,7 +513,7 @@ def _purge_folder(entry: TrashedFile) -> Optional[str]:
     except FileNotFoundError:
         return _FOLDER_MISSING_FROM_TRASH
     except OSError as exc:
-        return str(exc) or "The folder could not be deleted."
+        return _purge_error(exc, "The folder could not be deleted.")
     for extra in trash_companions(entry.location):
         try:
             if os.path.isfile(extra):

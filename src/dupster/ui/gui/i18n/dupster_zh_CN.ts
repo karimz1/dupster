@@ -267,6 +267,10 @@
         <source>The folder could not be opened.</source>
         <translation>无法打开文件夹。</translation>
     </message>
+    <message>
+        <source>the system denied access</source>
+        <translation>系统拒绝访问</translation>
+    </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
         <translation>
@@ -368,6 +372,12 @@
             <numerusform>已恢复 %Ln 个文件</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln copy/copies moved to the %1</source>
+        <translation>
+            <numerusform>已将 %Ln 个副本移至%1</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Everything is back where it was. Scan again to review the duplicates.</source>
         <translation>所有文件都已恢复原位。重新扫描以查看重复项。</translation>
@@ -381,20 +391,42 @@
         <translation>改变主意了？随时可以从%1中恢复。</translation>
     </message>
     <message numerus="yes">
-        <source>%Ln empty folder(s) removed</source>
+        <source>%Ln empty folder(s) moved to the %1</source>
         <translation>
-            <numerusform>已删除 %Ln 个空文件夹</numerusform>
+            <numerusform>已将 %Ln 个空文件夹移至%1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 freed by permanently deleting %Ln file(s).</source>
+        <translation>
+            <numerusform>已永久删除 %Ln 个文件，释放了 %1。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln item(s) skipped while moving to the %1</source>
+        <translation>
+            <numerusform>移动到%1时跳过了 %Ln 项</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln folder(s) skipped during permanent deletion</source>
+        <translation>
+            <numerusform>永久删除时跳过了 %Ln 个文件夹</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln item(s) skipped during permanent deletion</source>
+        <translation>
+            <numerusform>永久删除时跳过了 %Ln 项</numerusform>
         </translation>
     </message>
     <message>
-        <source>%1 freed. The copies are deleted for good.</source>
-        <translation>已释放 %1，这些副本已永久删除。</translation>
+        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
+        <translation>打开回收站并检查剩余项目。选择“清空回收站”会永久删除其中的所有文件和文件夹。</translation>
     </message>
-    <message numerus="yes">
-        <source>%Ln file(s) were skipped</source>
-        <translation>
-            <numerusform>已跳过 %Ln 个文件</numerusform>
-        </translation>
+    <message>
+        <source>Open Recycle Bin</source>
+        <translation>打开回收站</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) stayed in the %1: </source>
@@ -1235,6 +1267,10 @@
     <message>
         <source>Undo</source>
         <translation>撤销</translation>
+    </message>
+    <message>
+        <source>Close notification</source>
+        <translation>关闭通知</translation>
     </message>
 </context>
 <context>

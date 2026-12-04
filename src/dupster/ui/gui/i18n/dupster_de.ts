@@ -269,6 +269,10 @@
         <source>The folder could not be opened.</source>
         <translation>Der Ordner konnte nicht geöffnet werden.</translation>
     </message>
+    <message>
+        <source>the system denied access</source>
+        <translation>das System hat den Zugriff verweigert</translation>
+    </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
         <translation>
@@ -375,6 +379,13 @@
             <numerusform>%Ln Dateien wiederhergestellt</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln copy/copies moved to the %1</source>
+        <translation>
+            <numerusform>%Ln Kopie in den %1 verschoben</numerusform>
+            <numerusform>%Ln Kopien in den %1 verschoben</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Everything is back where it was. Scan again to review the duplicates.</source>
         <translation>Alles ist wieder an seinem Platz. Suche erneut, um die Duplikate zu prüfen.</translation>
@@ -388,22 +399,47 @@
         <translation>Doch anders überlegt? Du kannst sie jederzeit aus dem %1 wiederherstellen.</translation>
     </message>
     <message numerus="yes">
-        <source>%Ln empty folder(s) removed</source>
+        <source>%Ln empty folder(s) moved to the %1</source>
         <translation>
-            <numerusform>%Ln leerer Ordner entfernt</numerusform>
-            <numerusform>%Ln leere Ordner entfernt</numerusform>
+            <numerusform>%Ln leeren Ordner in den %1 verschoben</numerusform>
+            <numerusform>%Ln leere Ordner in den %1 verschoben</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 freed by permanently deleting %Ln file(s).</source>
+        <translation>
+            <numerusform>%1 freigegeben, indem %Ln Datei endgültig gelöscht wurde.</numerusform>
+            <numerusform>%1 freigegeben, indem %Ln Dateien endgültig gelöscht wurden.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln item(s) skipped while moving to the %1</source>
+        <translation>
+            <numerusform>%Ln Eintrag beim Verschieben in den %1 übersprungen</numerusform>
+            <numerusform>%Ln Einträge beim Verschieben in den %1 übersprungen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln folder(s) skipped during permanent deletion</source>
+        <translation>
+            <numerusform>%Ln Ordner beim endgültigen Löschen übersprungen</numerusform>
+            <numerusform>%Ln Ordner beim endgültigen Löschen übersprungen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln item(s) skipped during permanent deletion</source>
+        <translation>
+            <numerusform>%Ln Eintrag beim endgültigen Löschen übersprungen</numerusform>
+            <numerusform>%Ln Einträge beim endgültigen Löschen übersprungen</numerusform>
         </translation>
     </message>
     <message>
-        <source>%1 freed. The copies are deleted for good.</source>
-        <translation>%1 frei. Die Kopien sind endgültig gelöscht.</translation>
+        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
+        <translation>Öffne den Papierkorb und prüfe die verbliebenen Einträge. Mit „Papierkorb leeren“ löschst du alle darin enthaltenen Dateien und Ordner endgültig.</translation>
     </message>
-    <message numerus="yes">
-        <source>%Ln file(s) were skipped</source>
-        <translation>
-            <numerusform>%Ln Datei wurde übersprungen</numerusform>
-            <numerusform>%Ln Dateien wurden übersprungen</numerusform>
-        </translation>
+    <message>
+        <source>Open Recycle Bin</source>
+        <translation>Papierkorb öffnen</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) stayed in the %1: </source>
@@ -1252,6 +1288,10 @@
     <message>
         <source>Undo</source>
         <translation>Rückgängig</translation>
+    </message>
+    <message>
+        <source>Close notification</source>
+        <translation>Meldung schließen</translation>
     </message>
 </context>
 <context>

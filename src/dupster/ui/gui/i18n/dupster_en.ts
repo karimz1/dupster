@@ -269,6 +269,10 @@
         <source>The folder could not be opened.</source>
         <translation>The folder could not be opened.</translation>
     </message>
+    <message>
+        <source>the system denied access</source>
+        <translation>the system denied access</translation>
+    </message>
     <message numerus="yes">
         <source>%Ln file(s) could not be deleted and are still in the Trash.</source>
         <translation>
@@ -375,6 +379,13 @@
             <numerusform>%Ln files put back</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%Ln copy/copies moved to the %1</source>
+        <translation>
+            <numerusform>%Ln copy moved to the %1</numerusform>
+            <numerusform>%Ln copies moved to the %1</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Everything is back where it was. Scan again to review the duplicates.</source>
         <translation>Everything is back where it was. Scan again to review the duplicates.</translation>
@@ -388,22 +399,47 @@
         <translation>Changed your mind? You can restore them from the %1 at any time.</translation>
     </message>
     <message numerus="yes">
-        <source>%Ln empty folder(s) removed</source>
+        <source>%Ln empty folder(s) moved to the %1</source>
         <translation>
-            <numerusform>%Ln empty folder removed</numerusform>
-            <numerusform>%Ln empty folders removed</numerusform>
+            <numerusform>%Ln empty folder moved to the %1</numerusform>
+            <numerusform>%Ln empty folders moved to the %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 freed by permanently deleting %Ln file(s).</source>
+        <translation>
+            <numerusform>%1 freed by permanently deleting %Ln file.</numerusform>
+            <numerusform>%1 freed by permanently deleting %Ln files.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln item(s) skipped while moving to the %1</source>
+        <translation>
+            <numerusform>%Ln item skipped while moving to the %1</numerusform>
+            <numerusform>%Ln items skipped while moving to the %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln folder(s) skipped during permanent deletion</source>
+        <translation>
+            <numerusform>%Ln folder skipped during permanent deletion</numerusform>
+            <numerusform>%Ln folders skipped during permanent deletion</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%Ln item(s) skipped during permanent deletion</source>
+        <translation>
+            <numerusform>%Ln item skipped during permanent deletion</numerusform>
+            <numerusform>%Ln items skipped during permanent deletion</numerusform>
         </translation>
     </message>
     <message>
-        <source>%1 freed. The copies are deleted for good.</source>
-        <translation>%1 freed. The copies are deleted for good.</translation>
+        <source>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</source>
+        <translation>Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.</translation>
     </message>
-    <message numerus="yes">
-        <source>%Ln file(s) were skipped</source>
-        <translation>
-            <numerusform>%Ln file was skipped</numerusform>
-            <numerusform>%Ln files were skipped</numerusform>
-        </translation>
+    <message>
+        <source>Open Recycle Bin</source>
+        <translation>Open Recycle Bin</translation>
     </message>
     <message numerus="yes">
         <source>%Ln file(s) stayed in the %1: </source>
@@ -1252,6 +1288,10 @@
     <message>
         <source>Undo</source>
         <translation>Undo</translation>
+    </message>
+    <message>
+        <source>Close notification</source>
+        <translation>Close notification</translation>
     </message>
 </context>
 <context>

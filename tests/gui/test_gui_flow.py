@@ -164,7 +164,7 @@ def test_full_flow_with_real_clicks(qtbot, make_ui, demo, desktop):
     assert unrelated.exists()  # nothing else in the Trash is touched
     assert find(window, "doneTrashHint") is None
     freed = find(window, "freedText").property("text")
-    assert freed == f"{controller.formatSize(bytes_marked)} freed. The copies are deleted for good."
+    assert freed == f"{controller.formatSize(bytes_marked)} freed by permanently deleting 5 files."
     assert warnings == []
 
 

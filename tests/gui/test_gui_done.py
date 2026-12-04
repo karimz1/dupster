@@ -3,9 +3,13 @@
 import json
 import os
 
+import pytest
 from PySide6.QtCore import QUrl
 
-from .helpers import click, find, pump
+from dupster.application import cleanup
+from dupster.ui.gui import controller as gui_controller
+
+from .helpers import click, find, find_all, pump
 
 
 def _remove(qtbot, window, controller, *, empty_folders=False):
@@ -50,7 +54,9 @@ def test_folders_left_empty_go_to_the_trash_too(qtbot, make_ui, library, desktop
     assert root.is_dir()  # never the scanned folder itself
     assert (root / "Pictures").is_dir() and (root / ".cache").is_dir()
     assert controller.lastReport["folders"] == 4
-    assert find(window, "doneFolders").property("text") == "4 empty folders removed"
+    assert find(window, "doneFolders").property("text") == (
+        f"4 empty folders moved to the {controller.trashName}"
+    )
     assert warnings == []
 
 
@@ -128,9 +134,23 @@ def test_removal_summary_lists_and_exports_every_file(qtbot, make_ui, library, t
     assert controller.exportRemovalLog(QUrl.fromLocalFile(str(out / "r.json")).toString(), "json")
     data = json.loads((out / "r.json").read_text())
     assert {f["path"] for f in data["entries"]} >= set(by_path)
-    assert controller.exportRemovalLog(QUrl.fromLocalFile(str(out / "r.html")).toString(), "html")
-    html = (out / "r.html").read_text()
+    html_report = out / ("scan-result-" * 7 + "summary.html")
+    assert controller.exportRemovalLog(QUrl.fromLocalFile(str(html_report)).toString(), "html")
+    html = html_report.read_text(encoding="utf-8")
     assert "<style" in html and files["copy"] in html and "<script" not in html
+    qtbot.waitUntil(lambda: find(window, "toastClose") is not None)
+    toast = find(window, "toast")
+    message = find(window, "toastMessage")
+    assert message.property("text").endswith(html_report.name)
+    assert message.property("lineCount") > 1
+    assert message.property("contentWidth") <= message.width()
+    assert message.property("contentHeight") < toast.height()
+    pump(3900)
+    assert find(window, "toast") is not None
+    click(window, find(window, "toastClose"))
+    qtbot.waitUntil(lambda: find(window, "toast") is None)
+    assert find(window, "removalSummary", visible_only=False).property("opened")
+
     assert controller.exportRemovalLog(QUrl.fromLocalFile(str(out / "r")).toString(), "txt")
     text = (out / "r.txt").read_text()
     assert files["doc_copy"] in text and entry["sha256"] in text
@@ -172,3 +192,55 @@ def test_free_up_space_also_deletes_the_trashed_folders(qtbot, make_ui, library,
     assert controller.lastReport["purgedCount"] == 3
     assert controller.lastReport["purgedFolders"] == 4
     assert not any(os.path.exists(loc) for loc in desktop.locations)
+    assert find(window, "purgeOpenTrashButton") is None
+
+
+@pytest.mark.parametrize("explorer", ["explorer.exe", None])
+def test_purge_shows_skipped_folders_and_offers_recycle_bin_when_available(
+    qtbot, make_ui, library, desktop, monkeypatch, explorer
+):
+    monkeypatch.setattr(gui_controller, "_windows_explorer", lambda: explorer)
+    root, _ = library
+    controller, window, warnings = make_ui(root)
+    _remove(qtbot, window, controller, empty_folders=True)
+
+    denied = {
+        location
+        for original, location in zip(desktop.trashed, desktop.locations)
+        if os.path.basename(original) in ("Backup", "Downloads")
+    }
+    assert len(denied) == 2
+    rmtree = cleanup.shutil.rmtree
+
+    def deny_folder_deletion(path, *args, **kwargs):
+        if path in denied:
+            error = PermissionError(f"Access denied: {path}")
+            error.winerror = 5
+            raise error
+        return rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(cleanup.shutil, "rmtree", deny_folder_deletion)
+    controller.freeUpSpace()
+    qtbot.waitUntil(lambda: controller.lastReport.get("purged"), timeout=20_000)
+    assert controller.lastReport["purgedCount"] == 3
+    assert controller.lastReport["purgeFailedFolderCount"] == 2
+    assert controller.lastReport["purgeFailedCount"] == 2
+    assert find(window, "purgeWarningTitle").property("text") == (
+        "2 folders skipped during permanent deletion"
+    )
+    assert {item.property("text") for item in find_all(window, "cleanupProblem")} == {
+        "Backup  —  the system denied access",
+        "Downloads  —  the system denied access",
+    }
+    button = find(window, "purgeOpenTrashButton")
+    help_text = find(window, "purgeTrashHelp")
+    assert desktop.trash_opened == 0
+    if explorer:
+        assert button.property("text") == "Open Recycle Bin"
+        assert "permanently delete everything in it" in help_text.property("text")
+        click(window, button)
+        assert desktop.trash_opened == 1
+    else:
+        assert button is None and help_text is None
+    assert all(os.path.isdir(path) for path in denied)
+    assert warnings == []

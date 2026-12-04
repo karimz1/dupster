@@ -344,6 +344,7 @@ ApplicationWindow {
 
     Toast {
         id: toast
+        parent: Overlay.overlay
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 28

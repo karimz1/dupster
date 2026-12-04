@@ -1,16 +1,26 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Item {
+Flickable {
     id: page
     readonly property var r: backend.lastReport
     readonly property bool undone: !!r.undone
-    readonly property int skippedCount: (r.failedCount || 0) + (r.purgeFailedCount || 0)
+    readonly property int moveFailedCount: r.failedCount || 0
+    readonly property int purgeFailedCount: r.purgeFailedCount || 0
+    readonly property bool hasSkipped: moveFailedCount > 0 || purgeFailedCount > 0
+    contentWidth: width
+    contentHeight: Math.max(height, doneCard.height + 32)
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: AppScrollBar {}
 
     Card {
+        id: doneCard
         width: Math.min(700, page.width - 48)
         height: content.implicitHeight + 80
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: (page.contentHeight - height) / 2
         radius: Theme.radiusXl
 
         ColumnLayout {
@@ -44,7 +54,8 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: page.undone ? qsTr("%Ln file(s) put back", "", page.r.restoredCount || 0)
-                                  : qsTr("All done! %Ln copies cleaned up", "", page.r.removed || 0)
+                      : page.hasSkipped ? qsTr("%Ln copy/copies moved to the %1", "", page.r.removed || 0).arg(backend.trashName)
+                      : qsTr("All done! %Ln copies cleaned up", "", page.r.removed || 0)
                 font.family: Theme.font; font.pixelSize: Theme.text2xl; font.weight: Font.Bold
                 color: Theme.text
             }
@@ -56,7 +67,7 @@ Item {
                 wrapMode: Text.WordWrap
                 text: page.undone
                       ? qsTr("Everything is back where it was. Scan again to review the duplicates.")
-                      : (page.r.purged && backend.trashedCount === 0
+                      : (page.r.purged
                          ? qsTr("One copy of every file is still where it was.")
                          : qsTr("Changed your mind? You can restore them from the %1 at any time.").arg(backend.trashName))
                 font.family: Theme.font; font.pixelSize: Theme.textBase
@@ -69,7 +80,7 @@ Item {
                 visible: !page.undone && (page.r.folders || 0) > 0
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 6
-                text: qsTr("%Ln empty folder(s) removed", "", page.r.folders || 0)
+                text: qsTr("%Ln empty folder(s) moved to the %1", "", page.r.folders || 0).arg(backend.trashName)
                 font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.Medium
                 color: Theme.textMuted
             }
@@ -102,7 +113,7 @@ Item {
                     Text {
                         objectName: "freedText"
                         Layout.fillWidth: true
-                        text: qsTr("%1 freed. The copies are deleted for good.").arg(backend.formatSize(page.r.purgedBytes || 0))
+                        text: qsTr("%1 freed by permanently deleting %Ln file(s).", "", page.r.purgedCount).arg(backend.formatSize(page.r.purgedBytes || 0))
                         wrapMode: Text.WordWrap
                         font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
                         color: Theme.text
@@ -112,7 +123,7 @@ Item {
 
             Rectangle {
                 objectName: "cleanupProblems"
-                visible: page.skippedCount > 0
+                visible: page.hasSkipped
                 Layout.fillWidth: true
                 Layout.topMargin: 22
                 radius: 12
@@ -122,28 +133,65 @@ Item {
                     id: failCol
                     anchors.fill: parent
                     anchors.margins: 12
-                    spacing: 6
-                    RowLayout {
-                        spacing: 8
-                        Icon { name: "triangle-alert"; size: 16; color: Theme.warning }
-                        Text {
-                            text: qsTr("%Ln file(s) were skipped", "", page.skippedCount)
-                            font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
-                            color: Theme.text
-                        }
-                    }
+                    spacing: 12
                     Repeater {
-                        model: (page.r.purgeFailed || []).concat(page.r.failed || []).slice(0, 3)
-                        delegate: Text {
+                        model: [
+                            { purge: true, count: page.purgeFailedCount, entries: page.r.purgeFailed || [] },
+                            { purge: false, count: page.moveFailedCount, entries: page.r.failed || [] }
+                        ].filter(stage => stage.count > 0)
+                        delegate: ColumnLayout {
+                            id: warningStage
                             required property var modelData
-                            objectName: "cleanupProblem"
                             Layout.fillWidth: true
-                            text: modelData.name + "  —  " + modelData.reason
-                            font.family: Theme.font; font.pixelSize: Theme.textMd
-                            color: Theme.textMuted
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Icon { name: "triangle-alert"; size: 16; color: Theme.warning }
+                                Text {
+                                    objectName: warningStage.modelData.purge ? "purgeWarningTitle" : "moveWarningTitle"
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: !warningStage.modelData.purge
+                                          ? qsTr("%Ln item(s) skipped while moving to the %1", "", warningStage.modelData.count).arg(backend.trashName)
+                                          : (page.r.purgeFailedFolderCount === warningStage.modelData.count
+                                             ? qsTr("%Ln folder(s) skipped during permanent deletion", "", warningStage.modelData.count)
+                                             : qsTr("%Ln item(s) skipped during permanent deletion", "", warningStage.modelData.count))
+                                    font.family: Theme.font; font.pixelSize: Theme.textBase; font.weight: Font.DemiBold
+                                    color: Theme.text
+                                }
+                            }
+                            Repeater {
+                                model: warningStage.modelData.entries.slice(0, 3)
+                                delegate: Text {
+                                    required property var modelData
+                                    objectName: "cleanupProblem"
+                                    Layout.fillWidth: true
+                                    text: modelData.name + "  —  " + modelData.reason
+                                    font.family: Theme.font; font.pixelSize: Theme.textMd
+                                    color: Theme.textMuted
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Text {
+                                objectName: "purgeTrashHelp"
+                                visible: warningStage.modelData.purge && backend.canOpenRecycleBin
+                                Layout.fillWidth: true
+                                text: qsTr("Open the Recycle Bin and review the remaining items. Choose “Empty Recycle Bin” to permanently delete everything in it.")
+                                font.family: Theme.font; font.pixelSize: Theme.textMd
+                                color: Theme.textMuted
+                                wrapMode: Text.WordWrap
+                            }
+                            AppButton {
+                                objectName: "purgeOpenTrashButton"
+                                visible: warningStage.modelData.purge && backend.canOpenRecycleBin
+                                variant: "secondary"
+                                iconName: "trash-2"
+                                text: qsTr("Open Recycle Bin")
+                                onClicked: backend.openTrash()
+                            }
                         }
                     }
                 }

@@ -32,6 +32,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from dupster import __version__
 from dupster.application import removal_log
 from dupster.application.cleanup import (
+    TRASH_ACCESS_DENIED,
     CleanupReport,
     PurgeReport,
     RemovalMode,
@@ -76,11 +77,18 @@ def open_url(url: str) -> None:
     QDesktopServices.openUrl(QUrl(url))
 
 
+def _windows_explorer() -> str | None:
+    return shutil.which("explorer.exe") if sys.platform == "win32" else None
+
+
 def open_system_trash() -> bool:
     """Open the Trash / Recycle Bin in the system file manager."""
     try:
         if sys.platform == "win32":
-            subprocess.Popen(["explorer.exe", "shell:RecycleBinFolder"])  # noqa: S603,S607
+            explorer = _windows_explorer()
+            if explorer is None:
+                return False
+            subprocess.Popen([explorer, "shell:RecycleBinFolder"])  # noqa: S603
             return True
         if sys.platform == "darwin":
             subprocess.Popen(["open", os.path.expanduser("~/.Trash")])  # noqa: S603,S607
@@ -533,6 +541,10 @@ class Controller(QObject):
         if sys.platform == "darwin":
             return self.tr("Trash", "macOS Finder")
         return self.tr("Trash", "Linux desktop")
+
+    @Property(bool, constant=True)
+    def canOpenRecycleBin(self) -> bool:  # noqa: N802
+        return _windows_explorer() is not None
 
     # -------------------------------------------------------------- language
     @Property(str, notify=languageChanged)
@@ -1344,6 +1356,7 @@ class Controller(QObject):
                 for p, why in (self._purge.failed if self._purge else [])[:3]
             ],
             "purgeFailedCount": len(self._purge.failed) if self._purge else 0,
+            "purgeFailedFolderCount": self._purge.failed_folder_count if self._purge else 0,
         }
 
     # ------------------------------------------------------ free up space
@@ -1415,6 +1428,7 @@ class Controller(QObject):
     def _trash_reason(self, why: str) -> str:
         """Translate the known reasons for a skipped Trash operation."""
         known = {
+            TRASH_ACCESS_DENIED: self.tr("the system denied access"),
             "A file with this name is already there.": self.tr(
                 "a file with this name is already there"
             ),
