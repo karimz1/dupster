@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+Includes the desktop file extension filter introduced in 0.2.1. In Review, choose an extension from the duplicate scan results to narrow the results and the files selected for the Trash.
+
 ## [0.2.0] - 2026-12-03
 
 First stable release of the Dupster desktop app for Windows, macOS and Linux.
