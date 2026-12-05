@@ -32,7 +32,7 @@ STARTUP_DELAY_MS = 2500
 
 class _CheckWorker(QObject):
     found = Signal(int, object)
-    done = Signal(int)
+    done = Signal(int, bool)
 
     def __init__(self, generation: int, current: str, fetch: up.Fetch):
         super().__init__()
@@ -45,11 +45,12 @@ class _CheckWorker(QObject):
         try:
             release = up.check_for_update(self._current, fetch=self._fetch)
         except Exception:  # noqa: BLE001 - an update check must never bother the user
-            release = None
+            self.done.emit(self._generation, False)
+            return
         if release is not None:
             self.found.emit(self._generation, release)
         else:
-            self.done.emit(self._generation)
+            self.done.emit(self._generation, True)
 
 
 class _InstallWorker(QObject):
@@ -104,7 +105,7 @@ class Updater(QObject):
         self._settings = settings
         self._open_url = open_url
         self._current = current
-        self._state = "idle"  # idle, checking, current, available, installing, installed
+        self._state = "idle"
         self._release: Optional[up.Release] = None
         self._dismissed = False
         self._generation = 0
@@ -195,9 +196,13 @@ class Updater(QObject):
         self._dismissed = False
         self.changed.emit()
 
-    @Slot(int)
-    def _on_done(self, generation: int) -> None:
+    @Slot(int, bool)
+    def _on_done(self, generation: int, succeeded: bool) -> None:
         if generation != self._generation:
+            return
+        if not succeeded:
+            self._state = "check_failed" if self._manual else "idle"
+            self.changed.emit()
             return
         self._state = "current"
         self.changed.emit()

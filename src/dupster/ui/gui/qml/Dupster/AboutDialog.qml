@@ -222,6 +222,7 @@ Popup {
                             switch (dialog.u.state) {
                             case "checking": return qsTr("Checking …")
                             case "current": return qsTr("You have the latest version.")
+                            case "check_failed": return qsTr("Could not check for updates. Please try again later.")
                             case "available": return qsTr("Dupster %1 is available.").arg(dialog.u.latestVersion)
                             case "installing": return qsTr("Downloading the update …")
                             default: return qsTr("Only the version number is checked on GitHub. Nothing else is sent.")

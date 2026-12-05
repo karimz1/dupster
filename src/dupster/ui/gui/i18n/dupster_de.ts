@@ -44,6 +44,10 @@
         <translation>Du hast die neueste Version.</translation>
     </message>
     <message>
+        <source>Could not check for updates. Please try again later.</source>
+        <translation>Die Suche nach Updates ist fehlgeschlagen. Bitte versuche es später erneut.</translation>
+    </message>
+    <message>
         <source>Dupster %1 is available.</source>
         <translation>Dupster %1 ist verfügbar.</translation>
     </message>

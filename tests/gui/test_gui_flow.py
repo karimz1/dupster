@@ -568,7 +568,11 @@ def test_update_check_failure_is_silent_and_can_be_turned_off(qtbot, make_ui, de
     toasts = []
     controller.toast.connect(lambda m, t: toasts.append(m))
     controller.updater.check(False)
-    qtbot.waitUntil(lambda: controller.updater.state == "current", timeout=20_000)
+    qtbot.waitUntil(lambda: controller.updater.state == "idle", timeout=20_000)
+    assert toasts == [] and find(window, "updateBanner") is None
+
+    controller.updater.check(True)
+    qtbot.waitUntil(lambda: controller.updater.state == "check_failed", timeout=20_000)
     assert toasts == [] and find(window, "updateBanner") is None
 
     click(window, find(window, "settingsButton"))

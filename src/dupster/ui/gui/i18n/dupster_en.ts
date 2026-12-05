@@ -44,6 +44,10 @@
         <translation>You have the latest version.</translation>
     </message>
     <message>
+        <source>Could not check for updates. Please try again later.</source>
+        <translation>Could not check for updates. Please try again later.</translation>
+    </message>
+    <message>
         <source>Dupster %1 is available.</source>
         <translation>Dupster %1 is available.</translation>
     </message>
