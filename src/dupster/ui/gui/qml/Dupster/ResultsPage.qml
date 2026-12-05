@@ -440,7 +440,7 @@ Item {
                     x: parent.width - width
                     width: 200
                     margins: 6
-                    maximumHeight: Overlay.overlay.height - 12
+                    maximumHeight: Overlay.overlay ? Overlay.overlay.height - 12 : 0
                     items: page.kindItems.filter(item => page.showKind(item.value))
                     current: backend.filterKind
                     onPicked: (value) => backend.setFilterKind(value)
@@ -475,7 +475,7 @@ Item {
                     x: parent.width - width
                     width: Math.min(240, page.width - 12)
                     margins: 6
-                    maximumHeight: Overlay.overlay.height - 12
+                    maximumHeight: Overlay.overlay ? Overlay.overlay.height - 12 : 0
                     items: page.sortItems
                     current: backend.sortMode
                     onPicked: (v) => backend.setSortMode(v)
@@ -550,7 +550,7 @@ Item {
                     x: parent.width - width
                     width: Math.min(240, page.width - 12)
                     margins: 6
-                    maximumHeight: Overlay.overlay.height - 12
+                    maximumHeight: Overlay.overlay ? Overlay.overlay.height - 12 : 0
                     items: page.compactViewItems()
                     current: backend.viewMode
                     onPicked: (value) => {
@@ -718,7 +718,7 @@ Item {
                     x: parent.width - width
                     width: Math.min(320, page.width - 16)
                     margins: 8
-                    maximumHeight: Overlay.overlay.height - 16
+                    maximumHeight: Overlay.overlay ? Overlay.overlay.height - 16 : 0
                     items: page.ruleItems
                     current: backend.activeRule
                     onPicked: (v) => backend.applyRule(v)

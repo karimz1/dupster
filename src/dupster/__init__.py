@@ -1,4 +1,4 @@
 """Dupster - Modern CLI to find and clean up duplicate files."""
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __all__ = ["__version__"]
