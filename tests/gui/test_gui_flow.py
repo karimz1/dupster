@@ -630,7 +630,10 @@ def test_nsis_launcher_passes_scope_and_running_app_pid(monkeypatch, scope):
     launch.assert_called_once_with("setup.exe", args)
 
 
-def test_update_check_failure_shows_details_only_for_manual_checks(make_ui, settings):
+def test_update_check_failure_shows_details_only_for_manual_checks(make_ui, settings, desktop):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
     controller, window, warnings = make_ui()  # fetch raises OSError("offline")
     toasts = []
     controller.toast.connect(lambda m, t: toasts.append(m))
@@ -649,13 +652,34 @@ def test_update_check_failure_shows_details_only_for_manual_checks(make_ui, sett
 
     click(window, find(window, "checkUpdatesButton"))
     wait_for(lambda: controller.updater.state == "check_failed")
-    assert find(window, "updateErrorDetails").property("text") == "offline"
+    assert find(window, "errorDetailsText") is None
     assert toasts == [] and find(window, "updateBanner") is None
+    click(window, find(window, "updateErrorDetails"))
+    assert find(window, "errorDetailsText").property("text") == "offline"
+    click(window, find(window, "errorIssuesButton"))
+    assert desktop.urls == ["https://github.com/karimz1/dupster/issues"]
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    wait_for(lambda: find(window, "errorDetailsText") is None)
 
     controller.updater.fetch = lambda _url: b"[]"
     click(window, find(window, "checkUpdatesButton"))
     wait_for(lambda: controller.updater.state == "current")
     assert find(window, "updateErrorDetails") is None
+    assert warnings == []
+
+
+def test_unexpected_error_offers_the_same_details_dialog(make_ui, desktop):
+    controller, window, warnings = make_ui()
+    controller.errorDetails.emit("", "RuntimeError: unexpected test failure")
+    pump()
+    assert find(window, "toastMessage").property("text") == "An unexpected error occurred."
+    assert find(window, "errorDetailsText") is None
+    click(window, find(window, "toastErrorDetails"))
+    assert find(window, "errorDetailsText").property("text") == (
+        "RuntimeError: unexpected test failure"
+    )
+    click(window, find(window, "errorIssuesButton"))
+    assert desktop.urls == ["https://github.com/karimz1/dupster/issues"]
     assert warnings == []
 
 

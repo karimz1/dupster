@@ -322,6 +322,11 @@ ApplicationWindow {
         function onPageChanged() { window.showPage(backend.page) }
         function onToast(message, tone) { toast.show(message, tone) }
         function onToastAction(message, tone, slot) { toast.show(message, tone, slot) }
+        function onErrorDetails(summary, details) {
+            toast.show(summary || errorDialog.unexpectedError, "error", "", function() {
+                errorDialog.openFor(summary, details)
+            })
+        }
     }
     function showPage(page) {
         if (page === shownPage) return
@@ -333,7 +338,12 @@ ApplicationWindow {
 
     ConfirmDialog { id: confirm; objectName: "confirmDialog" }
     RescanDialog { id: rescanConfirm; objectName: "rescanConfirm" }
-    AboutDialog { id: settingsDialog; objectName: "settingsDialog" }
+    AboutDialog {
+        id: settingsDialog
+        objectName: "settingsDialog"
+        onErrorDetailsRequested: (summary, details) => errorDialog.openFor(summary, details)
+    }
+    ErrorDetailsDialog { id: errorDialog; objectName: "errorDetailsDialog"; z: 101 }
 
     Toast {
         id: toast

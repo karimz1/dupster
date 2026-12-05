@@ -4,6 +4,10 @@
 <context>
     <name>AboutDialog</name>
     <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <translation>Version %1</translation>
     </message>
@@ -205,6 +209,14 @@
 </context>
 <context>
     <name>Controller</name>
+    <message>
+        <source>The scan stopped.</source>
+        <translation>The scan stopped.</translation>
+    </message>
+    <message>
+        <source>File removal stopped.</source>
+        <translation>File removal stopped.</translation>
+    </message>
     <message>
         <source>Recycle Bin</source>
         <translation>Recycle Bin</translation>
@@ -1373,6 +1385,10 @@
 <context>
     <name>Toast</name>
     <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translation>Undo</translation>
     </message>
@@ -1460,6 +1476,25 @@
     <message>
         <source>The update could not be installed. Opening the download page instead.</source>
         <translation>The update could not be installed. Opening the download page instead.</translation>
+    </message>
+</context>
+<context>
+    <name>ErrorDetailsDialog</name>
+    <message>
+        <source>An unexpected error occurred.</source>
+        <translation>An unexpected error occurred.</translation>
+    </message>
+    <message>
+        <source>Error details</source>
+        <translation>Error details</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>Open GitHub Issues</source>
+        <translation>Open GitHub Issues</translation>
     </message>
 </context>
 </TS>

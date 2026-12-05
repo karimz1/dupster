@@ -35,3 +35,4 @@ RescanDialog 1.0 RescanDialog.qml
 ScanOptionsDialog 1.0 ScanOptionsDialog.qml
 RemovalSummaryDialog 1.0 RemovalSummaryDialog.qml
 CleanupDetailsDialog 1.0 CleanupDetailsDialog.qml
+ErrorDetailsDialog 1.0 ErrorDetailsDialog.qml

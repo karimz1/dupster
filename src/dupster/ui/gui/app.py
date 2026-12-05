@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+import traceback
 from pathlib import Path
 from typing import Optional
 
@@ -205,9 +206,20 @@ def run_app(
         _teardown(engine, controller)
         return result["code"]
     controller.updater.schedule_startup_check()
-    code = app.exec()
-    _teardown(engine, controller)
-    return code
+    previous_hook = sys.excepthook
+
+    def report_exception(exc_type, exc_value, exc_traceback) -> None:
+        previous_hook(exc_type, exc_value, exc_traceback)
+        if issubclass(exc_type, Exception):
+            details = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+            controller.errorDetails.emit("", details)
+
+    sys.excepthook = report_exception
+    try:
+        return app.exec()
+    finally:
+        sys.excepthook = previous_hook
+        _teardown(engine, controller)
 
 
 if __name__ == "__main__":  # pragma: no cover

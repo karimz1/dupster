@@ -321,6 +321,7 @@ class Controller(QObject):
     toast = Signal(str, str)
     # message, tone, and the slot name an "Undo" button in the toast should call
     toastAction = Signal(str, str, str)
+    errorDetails = Signal(str, str)
 
     def __init__(
         self,
@@ -395,6 +396,7 @@ class Controller(QObject):
         self.open_trash_fn = open_system_trash
         self._updater = Updater(self._settings, lambda url: self.open_url(url), parent=self)
         self._updater.message.connect(self.toast)
+        self._updater.errorDetails.connect(self.errorDetails)
         # step navigation: the options the shown results were found with
         self._scanned_setup: Optional[tuple] = None
         self._pending_setup: Optional[tuple] = None
@@ -609,6 +611,10 @@ class Controller(QObject):
     @Slot()
     def openRepo(self) -> None:  # noqa: N802
         self.open_url(REPO_URL)
+
+    @Slot()
+    def openIssues(self) -> None:  # noqa: N802
+        self.open_url(f"{REPO_URL}/issues")
 
     @Slot()
     def openDonate(self) -> None:  # noqa: N802
@@ -851,7 +857,7 @@ class Controller(QObject):
             self._worker = None
             self._clock.stop()
             self._set_page("start")
-            self.toast.emit(self.tr("The scan stopped: %1").replace("%1", message), "error")
+            self.errorDetails.emit(self.tr("The scan stopped."), message)
 
     @Slot(int)
     def _on_cancelled(self, generation: int) -> None:
@@ -1369,7 +1375,7 @@ class Controller(QObject):
         self._removing = False
         self._removal = None
         self.removalChanged.emit()
-        self.toast.emit(message, "error")
+        self.errorDetails.emit(self.tr("File removal stopped."), message)
 
     @Property("QVariantMap", notify=removalChanged)
     def lastReport(self) -> dict:  # noqa: N802

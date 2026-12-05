@@ -4,6 +4,10 @@
 <context>
     <name>AboutDialog</name>
     <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <translation>Version %1</translation>
     </message>
@@ -205,6 +209,14 @@
 </context>
 <context>
     <name>Controller</name>
+    <message>
+        <source>The scan stopped.</source>
+        <translation>Der Scan wurde abgebrochen.</translation>
+    </message>
+    <message>
+        <source>File removal stopped.</source>
+        <translation>Das Entfernen von Dateien wurde abgebrochen.</translation>
+    </message>
     <message>
         <source>Recycle Bin</source>
         <translation>Papierkorb</translation>
@@ -1373,6 +1385,10 @@
 <context>
     <name>Toast</name>
     <message>
+        <source>Details</source>
+        <translation>Details</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translation>Rückgängig</translation>
     </message>
@@ -1460,6 +1476,25 @@
     <message>
         <source>The update could not be installed. Opening the download page instead.</source>
         <translation>Das Update konnte nicht installiert werden. Stattdessen wird die Download-Seite geöffnet.</translation>
+    </message>
+</context>
+<context>
+    <name>ErrorDetailsDialog</name>
+    <message>
+        <source>An unexpected error occurred.</source>
+        <translation>Ein unerwarteter Fehler ist aufgetreten.</translation>
+    </message>
+    <message>
+        <source>Error details</source>
+        <translation>Fehlerdetails</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Open GitHub Issues</source>
+        <translation>GitHub Issues öffnen</translation>
     </message>
 </context>
 </TS>

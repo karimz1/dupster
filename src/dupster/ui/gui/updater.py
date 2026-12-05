@@ -140,6 +140,7 @@ def _installer_cache() -> Path:
 class Updater(QObject):
     changed = Signal()
     message = Signal(str, str)
+    errorDetails = Signal(str, str)
 
     def __init__(
         self,
@@ -332,8 +333,8 @@ class Updater(QObject):
     def _on_install_failed(self, reason: str) -> None:
         self._state = "available"
         self.changed.emit()
-        self.message.emit(
+        self.errorDetails.emit(
             self.tr("The update could not be installed. Opening the download page instead."),
-            "error",
+            reason,
         )
         self.openReleasePage()

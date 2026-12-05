@@ -15,6 +15,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onAboutToShow: bodyScroll.contentY = 0
     readonly property var u: backend.updater
+    signal errorDetailsRequested(string summary, string details)
 
     Overlay.modal: Rectangle { color: Theme.overlay }
     enter: Transition {
@@ -232,26 +233,28 @@ Popup {
                         font.family: Theme.font; font.pixelSize: Theme.textMd
                         color: dialog.u.state === "available" ? Theme.success : Theme.textMuted
                     }
-                    Text {
-                        objectName: "updateErrorDetails"
+                    Flow {
                         Layout.fillWidth: true
-                        visible: dialog.u.state === "check_failed" && text.length > 0
-                        text: dialog.u.checkError
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        font.family: Theme.font; font.pixelSize: Theme.textMd
-                        color: Theme.textMuted
-                    }
-                    AppButton {
-                        objectName: "checkUpdatesButton"
-                        Layout.alignment: Qt.AlignRight
-                        variant: dialog.u.state === "available" ? "primary" : "soft"
-                        enabled: dialog.u.state !== "checking" && dialog.u.state !== "installing"
-                        iconName: dialog.u.state === "available" ? "download" : "refresh-cw"
-                        text: dialog.u.state === "available"
-                              ? (dialog.u.canSelfUpdate ? qsTr("Update now") : qsTr("Get the update"))
-                              : qsTr("Check now")
-                        onClicked: dialog.u.state === "available" ? dialog.u.install() : dialog.u.check(true)
+                        layoutDirection: Qt.RightToLeft
+                        spacing: 8
+                        AppButton {
+                            objectName: "checkUpdatesButton"
+                            variant: dialog.u.state === "available" ? "primary" : "soft"
+                            enabled: dialog.u.state !== "checking" && dialog.u.state !== "installing"
+                            iconName: dialog.u.state === "available" ? "download" : "refresh-cw"
+                            text: dialog.u.state === "available"
+                                  ? (dialog.u.canSelfUpdate ? qsTr("Update now") : qsTr("Get the update"))
+                                  : qsTr("Check now")
+                            onClicked: dialog.u.state === "available" ? dialog.u.install() : dialog.u.check(true)
+                        }
+                        AppButton {
+                            objectName: "updateErrorDetails"
+                            visible: dialog.u.state === "check_failed" && dialog.u.checkError.length > 0
+                            text: qsTr("Details")
+                            variant: "ghost"
+                            onClicked: dialog.errorDetailsRequested(
+                                qsTr("Could not check for updates. Please try again later."), dialog.u.checkError)
+                        }
                     }
                 }
                 Rectangle {

@@ -4,6 +4,10 @@
 <context>
     <name>AboutDialog</name>
     <message>
+        <source>Details</source>
+        <translation>详细信息</translation>
+    </message>
+    <message>
         <source>Version %1</source>
         <translation>版本 %1</translation>
     </message>
@@ -203,6 +207,14 @@
 </context>
 <context>
     <name>Controller</name>
+    <message>
+        <source>The scan stopped.</source>
+        <translation>扫描已停止。</translation>
+    </message>
+    <message>
+        <source>File removal stopped.</source>
+        <translation>文件移除已停止。</translation>
+    </message>
     <message>
         <source>Recycle Bin</source>
         <translation>回收站</translation>
@@ -1352,6 +1364,10 @@
 <context>
     <name>Toast</name>
     <message>
+        <source>Details</source>
+        <translation>详细信息</translation>
+    </message>
+    <message>
         <source>Undo</source>
         <translation>撤销</translation>
     </message>
@@ -1439,6 +1455,25 @@
     <message>
         <source>The update could not be installed. Opening the download page instead.</source>
         <translation>无法安装更新，将改为打开下载页面。</translation>
+    </message>
+</context>
+<context>
+    <name>ErrorDetailsDialog</name>
+    <message>
+        <source>An unexpected error occurred.</source>
+        <translation>发生了意外错误。</translation>
+    </message>
+    <message>
+        <source>Error details</source>
+        <translation>错误详情</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>Open GitHub Issues</source>
+        <translation>打开 GitHub Issues</translation>
     </message>
 </context>
 </TS>

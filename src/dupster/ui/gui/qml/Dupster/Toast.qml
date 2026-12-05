@@ -6,6 +6,7 @@ Rectangle {
     property string message: ""
     property string tone: "info"
     property string action: ""      // backend slot an "Undo" button calls
+    property var detailsAction: null
     readonly property color foreground: Theme.dark ? "#111827" : "#F3F5F9"
     objectName: "toast"
     width: Math.min(620, parent.width - 32, row.implicitWidth + 32)
@@ -18,10 +19,11 @@ Rectangle {
     transform: Translate { y: toast.shown ? 0 : 16; Behavior on y { NumberAnimation { duration: Theme.normal; easing.type: Easing.OutCubic } } }
     Behavior on opacity { NumberAnimation { duration: Theme.normal } }
 
-    function show(text, kind, actionSlot) {
+    function show(text, kind, actionSlot, showDetails) {
         message = text
         tone = kind || "info"
         action = actionSlot || ""
+        detailsAction = showDetails || null
         shown = true
         opacity = 1
         timer.restart()
@@ -33,7 +35,7 @@ Rectangle {
     }
     Timer {
         id: timer
-        interval: toast.action !== "" || messageText.lineCount > 1 ? 12000 : 8000
+        interval: toast.action !== "" || toast.detailsAction || messageText.lineCount > 1 ? 12000 : 8000
         onTriggered: toast.dismiss()
     }
     RowLayout {
@@ -78,6 +80,19 @@ Rectangle {
                     toast.dismiss()
                     if (slot !== "") backend[slot]()
                 }
+            }
+        }
+        AppButton {
+            objectName: "toastErrorDetails"
+            visible: !!toast.detailsAction
+            enabled: toast.shown
+            text: qsTr("Details")
+            variant: "soft"
+            implicitHeight: 32
+            onClicked: {
+                const showDetails = toast.detailsAction
+                toast.dismiss()
+                showDetails()
             }
         }
         IconButton {
