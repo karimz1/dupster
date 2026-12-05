@@ -246,7 +246,9 @@ def http_fetch(url: str, timeout: float = 10.0) -> bytes:
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
         location = urlsplit(response.geturl())
         if location.scheme != "https" or location.hostname not in (
-            "api.github.com", "github.com", "release-assets.githubusercontent.com",
+            "api.github.com",
+            "github.com",
+            "release-assets.githubusercontent.com",
             "objects.githubusercontent.com",
         ):
             raise UpdateError("Unexpected update download redirect")
