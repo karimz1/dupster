@@ -47,7 +47,7 @@ wheels = [
 
 [[package]]
 name = "dupster-cli"
-version = "1.2.0"
+version = "1.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "rich" },

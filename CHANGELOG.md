@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1]
+
+### Added
+- Desktop app: open technical details when an update check, installation, scan, or file removal fails. The error dialog also links to GitHub Issues.
+
 ## [1.2.0]
 
 ### Added
