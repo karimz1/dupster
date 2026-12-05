@@ -130,8 +130,9 @@ def test_interface_scale_applies_live_and_dropdown_scrolls_in_light_mode(make_ui
     from PySide6.QtTest import QTest
 
     settings.setValue("theme", "light")
-    controller, window, warnings = make_ui()
+    controller, window, warnings = make_ui(fetch=lambda _url: b"[]")
     window.resize(1000, 640)
+    pump()
     settings_button = find(window, "settingsButton")
     click(window, settings_button)
     wait_for(lambda: find(window, "settingsDialog").property("opened"))
