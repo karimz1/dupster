@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dupster-cli"
-version = "1.2.1"
+version = "1.2.2"
 description = "Modern CLI to find and clean up duplicate files with an interactive TUI"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -45,6 +45,7 @@ gui = [
     "PySide6-Essentials>=6.12.1,<6.13",
     "Pillow>=11.3",
     "pillow-heif>=1.0",
+    "certifi>=2024.2.2",
 ]
 # UI tests that drive the real QML screens (install together with gui and dev).
 gui-test = [

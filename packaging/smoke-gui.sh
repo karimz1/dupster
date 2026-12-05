@@ -57,6 +57,8 @@ esac
 
 run "$exe" --version
 grep -q "Dupster [0-9]" <<<"$LAST_OUTPUT"
+run "$exe" --check-update-connection
+grep -q "Update endpoint TLS check passed" <<<"$LAST_OUTPUT"
 run "$exe" --self-test
 grep -q "self-test passed" <<<"$LAST_OUTPUT"
 

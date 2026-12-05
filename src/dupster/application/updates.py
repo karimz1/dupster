@@ -4,13 +4,13 @@ Nothing here touches Qt, so the logic is shared and easy to test. Network
 access goes through a small ``fetch`` callable that tests replace.
 """
 
-
 import hashlib
 import json
 import ntpath
 import os
 import platform
 import re
+import ssl
 import stat
 import sys
 import tempfile
@@ -243,7 +243,14 @@ def http_fetch(url: str, timeout: float = 10.0) -> bytes:
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+    import certifi
+
+    # Keep system trust and include public roots for bundled OpenSSL builds.
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+    with urllib.request.urlopen(
+        request, timeout=timeout, context=context
+    ) as response:  # noqa: S310
         location = urlsplit(response.geturl())
         if location.scheme != "https" or location.hostname not in (
             "api.github.com",

@@ -2,8 +2,11 @@ import hashlib
 import json
 import os
 import runpy
+import ssl
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
@@ -152,6 +155,51 @@ class FakeNet:
         if url not in self.routes:
             raise OSError(f"no route {url}")
         return self.routes[url]
+
+
+@pytest.mark.parametrize("asset_tls_failure", [False, True])
+def test_packaged_update_check_uses_system_and_bundled_cas(monkeypatch, capsys, asset_tls_failure):
+    entry = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools" / "gui_entry.py"))
+    monkeypatch.setattr(sys, "argv", ["Dupster", "--check-update-connection"])
+    monkeypatch.setitem(sys.modules, "certifi", SimpleNamespace(where=lambda: "bundled.pem"))
+    monkeypatch.setenv(up.PACKAGE_ENV, "appimage")
+    context = Mock()
+    create_context = Mock(return_value=context)
+    monkeypatch.setattr(ssl, "create_default_context", create_context)
+
+    checksum_url = f"{up.REPO_URL}/releases/download/v9.0.0/{up.CHECKSUMS_ASSET}"
+    published = _release("v9.0.0")
+    published["assets"] = [{"name": up.CHECKSUMS_ASSET, "browser_download_url": checksum_url}]
+    api_response = MagicMock()
+    api_response.__enter__.return_value.geturl.return_value = up.RELEASES_API
+    api_response.__enter__.return_value.read.return_value = json.dumps([published]).encode()
+    asset_response = MagicMock()
+    asset_response.__enter__.return_value.geturl.return_value = (
+        "https://release-assets.githubusercontent.com/checksums"
+    )
+    asset_response.__enter__.return_value.read.return_value = _sums(dupster=b"binary").encode()
+    asset_result = (
+        ssl.SSLCertVerificationError("unable to get local issuer certificate")
+        if asset_tls_failure
+        else asset_response
+    )
+    urlopen = Mock(side_effect=[api_response, asset_result])
+    monkeypatch.setattr(up.urllib.request, "urlopen", urlopen)
+
+    assert entry["main"]() == int(asset_tls_failure)
+    assert [call.args[0].full_url for call in urlopen.call_args_list] == [
+        up.RELEASES_API,
+        checksum_url,
+    ]
+    assert all(call.kwargs["context"] is context for call in urlopen.call_args_list)
+    assert create_context.call_count == context.load_verify_locations.call_count == 2
+    create_context.assert_called_with()
+    context.load_verify_locations.assert_called_with(cafile="bundled.pem")
+    output = capsys.readouterr()
+    if asset_tls_failure:
+        assert "unable to get local issuer certificate" in output.err
+    else:
+        assert "Update endpoint TLS check passed" in output.out
 
 
 def test_check_and_download_with_fake_network():
