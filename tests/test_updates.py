@@ -111,11 +111,25 @@ def test_desktop_app_packages_update_with_their_own_asset():
     assert appimage is up.InstallKind.APPIMAGE
     assert up.update_asset(appimage, "linux", "aarch64") == "dupster-gui-linux-arm64.AppImage"
 
-    # Installed with the setup, or the macOS .app: never swap in a terminal binary.
+    # Unregistered folders and macOS apps use the release page.
     for package in ("installed", "app", "folder"):
         assert kind(package) is up.InstallKind.OTHER
     assert up.update_asset(up.InstallKind.OTHER, "darwin", "arm64") is None
     assert up.update_asset(up.InstallKind.STANDALONE, "darwin", "arm64") == "dupster-darwin-arm64"
+
+
+@pytest.mark.parametrize("scope", [None, False, True])
+def test_nsis_update_requires_a_registered_install(monkeypatch, scope):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(up, "windows_install_scope", lambda executable: scope)
+    kind = up.install_kind(frozen=True, env={up.PACKAGE_ENV: "installed"})
+    if scope is None:
+        assert kind is up.InstallKind.OTHER
+        return
+    assert kind is up.InstallKind.GUI_INSTALLER
+    assert up.can_self_update(kind, "win32")
+    assert up.update_asset(kind, "win32", "AMD64") == "dupster-setup-windows-amd64.exe"
+    assert up.update_asset(kind, "win32", "ARM64") == "dupster-setup-windows-arm64.exe"
 
 
 @pytest.mark.parametrize("bundle,expected", [("_internal", "installed"), ("_MEI12345", "portable")])

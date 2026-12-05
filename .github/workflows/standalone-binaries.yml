@@ -263,12 +263,12 @@ jobs:
           pwsh packaging/windows/smoke-portable.ps1 (Get-ChildItem app/dupster-gui-*.exe).FullName `
             (Get-ChildItem cli/dupster-windows-*.exe).FullName -Shots smoke-screenshots
 
-      - name: Install, check, scan and uninstall (Windows, just for me)
+      - name: Install, scan, upgrade and uninstall (Windows, just for me)
         if: runner.os == 'Windows'
         shell: pwsh
         run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -Shots smoke-screenshots
 
-      - name: Install, check, scan and uninstall (Windows, for everyone)
+      - name: Install, scan, upgrade and uninstall (Windows, for everyone)
         if: runner.os == 'Windows'
         shell: pwsh
         run: pwsh packaging/windows/smoke-installer.ps1 (Get-ChildItem app/dupster-setup-*.exe).FullName -AllUsers -Shots smoke-screenshots
@@ -422,53 +422,62 @@ jobs:
 
       - name: Prepare release notes
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.get_version.outputs.tag }}
           VERSION: ${{ steps.get_version.outputs.version }}
         run: |
           NOTES_FILE=".github/releases/${TAG}.md"
           OUTPUT_FILE="release-notes.md"
+          RELEASE_ROOT="https://github.com/${GITHUB_REPOSITORY}"
+          DOWNLOAD="${RELEASE_ROOT}/releases/download/${TAG}"
 
-          if [ -f "$NOTES_FILE" ]; then
+          # Keep notes already written in a draft.
+          gh release view "$TAG" --json isDraft,body \
+            --jq 'select(.isDraft) | .body // empty' > "$OUTPUT_FILE" || true
+          if grep -q '[^[:space:]]' "$OUTPUT_FILE"; then
+            :
+          elif [ -f "$NOTES_FILE" ]; then
             cp "$NOTES_FILE" "$OUTPUT_FILE"
           else
+            CHANGES=$(awk -v heading="## [$VERSION]" '
+              index($0, heading) == 1 { found = 1; next }
+              found && /^## / { exit }
+              found { print }
+            ' CHANGELOG.md)
             {
-              echo "## Dupster ${TAG}"
+              echo "## What's new in Dupster ${TAG}"
               echo ""
-              if [ -f CHANGELOG.md ]; then
-                CHANGES=$(sed -n "/## \[${VERSION}\]/,/## \[/p" CHANGELOG.md | sed '1d;$d')
-                if [ -n "$CHANGES" ]; then
-                  echo "$CHANGES"
-                else
-                  echo "See [CHANGELOG.md](CHANGELOG.md) for details."
-                fi
+              if [ -n "$CHANGES" ]; then
+                echo "$CHANGES"
               else
-                echo "Release version ${VERSION}"
+                echo "See the [changelog for this release](${RELEASE_ROOT}/blob/${TAG}/CHANGELOG.md)."
               fi
-              echo ""
-              echo "### Installation"
-              echo ""
-              echo "Homebrew installs the matching release binary with Python bundled."
-              echo ""
-              echo '```bash'
-              echo "brew tap karimz1/tap"
-              echo "brew install karimz1/tap/dupster-cli"
-              echo '```'
-              echo ""
-              echo "From source:"
-              echo ""
-              echo '```bash'
-              echo "pip install git+https://github.com/karimz1/dupster.git@${TAG}"
-              echo '```'
             } > "$OUTPUT_FILE"
           fi
 
-          if [ ! -s "$OUTPUT_FILE" ]; then
-            {
-              echo "## Dupster ${TAG}"
-              echo ""
-              echo "See [CHANGELOG.md](CHANGELOG.md) for details."
-            } > "$OUTPUT_FILE"
-          fi
+          if grep -qF '<!-- dupster-downloads -->' "$OUTPUT_FILE"; then exit 0; fi
+          cat >> "$OUTPUT_FILE" <<EOF
+
+          <!-- dupster-downloads -->
+          ## Download the desktop app
+
+          | Platform | Download | How to start |
+          | --- | --- | --- |
+          | Windows installer | [x64](${DOWNLOAD}/dupster-setup-windows-amd64.exe) · [ARM64](${DOWNLOAD}/dupster-setup-windows-arm64.exe) | Choose x64 for most Intel or AMD PCs. Run the installer and open Dupster from the Start menu. |
+          | Windows portable | [x64](${DOWNLOAD}/dupster-gui-windows-amd64.exe) · [ARM64](${DOWNLOAD}/dupster-gui-windows-arm64.exe) | Open the downloaded .exe. No installation required. |
+          | macOS | [Apple silicon](${DOWNLOAD}/dupster-gui-darwin-arm64.dmg) · [Intel](${DOWNLOAD}/dupster-gui-darwin-amd64.dmg) | Open the .dmg and drag Dupster to Applications. |
+          | Linux | [x64](${DOWNLOAD}/dupster-gui-linux-amd64.AppImage) · [ARM64](${DOWNLOAD}/dupster-gui-linux-arm64.AppImage) | Make the AppImage executable and open it. |
+
+          ## Download the terminal app (TUI / CLI)
+
+          | Platform | Download |
+          | --- | --- |
+          | Windows | [x64](${DOWNLOAD}/dupster-windows-amd64.exe) · [ARM64](${DOWNLOAD}/dupster-windows-arm64.exe) |
+          | macOS | [Apple silicon](${DOWNLOAD}/dupster-darwin-arm64) · [Intel](${DOWNLOAD}/dupster-darwin-amd64) |
+          | Linux | [x64](${DOWNLOAD}/dupster-linux-amd64) · [ARM64](${DOWNLOAD}/dupster-linux-arm64) |
+
+          [Installation help](${RELEASE_ROOT}/blob/${TAG}/docs/faq.md#system-requirements--troubleshooting) · [SHA-256 checksums](${DOWNLOAD}/SHA256SUMS.txt)
+          EOF
 
       - name: Publish with all assets
         shell: bash
@@ -483,7 +492,7 @@ jobs:
             false) echo "Release $TAG is already public."; exit 0 ;;
             true)
               gh release upload "$TAG" release/* --clobber
-              gh release edit "$TAG" --draft=false
+              gh release edit "$TAG" --notes-file release-notes.md --draft=false
               ;;
             *)
               gh release create "$TAG" release/* --verify-tag \

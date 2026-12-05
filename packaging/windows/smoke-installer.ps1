@@ -75,6 +75,34 @@ $r = Run ($menuExe.Trim('"')) "$menuArgs --self-test"
 Remove-Item Env:DUPSTER_SELF_TEST_EXPECT_GROUPS
 if ($r.Code -ne 0 -or $r.Output -notmatch 'found 3 groups') { Fail 'The context menu command did not scan the folder' }
 
+# Exercise the updater's setup mode with the existing app still running.
+Remove-Item -LiteralPath $shortcuts[1]
+Remove-ItemProperty $uninstallKey -Name DisplayVersion
+$oldTimestamp = [datetime]::new(2001, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+[IO.File]::SetLastWriteTimeUtc($exe, $oldTimestamp)
+$app = Start-Process -FilePath $exe -PassThru
+$update = $null
+try {
+    if ($app.WaitForExit(1500)) { throw "Dupster exited before the update started" }
+    $argsForUpdate = "$installArgs /UPDATE=$($app.Id)"
+    $update = Start-Process -FilePath (Resolve-Path $Setup).Path -ArgumentList $argsForUpdate -PassThru
+    if ($update.WaitForExit(2000)) { throw "Setup exited while Dupster was still running (code $($update.ExitCode))" }
+    if ((Get-Item $exe).LastWriteTimeUtc -ne $oldTimestamp) { throw 'Setup replaced the running executable' }
+    $app.Kill()
+    if (-not $app.WaitForExit(10000)) { throw 'Dupster did not exit' }
+    if (-not $update.WaitForExit(120000)) { throw 'Update setup did not finish' }
+    if ($update.ExitCode -ne 0) { throw "Update setup exited with $($update.ExitCode)" }
+}
+finally {
+    if (-not $app.HasExited) { $app.Kill() }
+    if ($update -and -not $update.HasExited) { $update.Kill() }
+}
+if ((Get-Item $exe).LastWriteTimeUtc -eq $oldTimestamp) { Fail 'Update did not replace the existing Dupster executable' }
+if ((Get-ItemProperty $uninstallKey).DisplayVersion -ne $entry.DisplayVersion) { Fail 'Update did not refresh the existing registration' }
+if (Test-Path -LiteralPath $shortcuts[1]) { Fail 'Update recreated the removed desktop shortcut' }
+$r = Run $exe '--version'
+if ($r.Code -ne 0 -or $r.Output -notmatch 'Dupster ') { Fail 'Updated executable did not start' }
+
 # Uninstall; the uninstaller copies itself away and returns early, so wait for it.
 $uargs = if ($AllUsers) { '/S /ALLUSERS' } else { '/S' }
 $r = Run (Join-Path $dir 'Uninstall.exe') $uargs
@@ -89,4 +117,6 @@ foreach ($key in @($uninstallKey, $menuKey, $bgKey, "$root\Software\Dupster")) {
 foreach ($shortcut in $shortcuts) {
     if (Test-Path -LiteralPath $shortcut) { Fail "Shortcut $shortcut still exists" }
 }
-Write-Host 'Installer smoke test passed: install, registry, context menu, app start, uninstall and cleanup.'
+$r = Run (Resolve-Path $Setup).Path "$installArgs /UPDATE=0"
+if ($r.Code -ne 2 -or (Test-Path $dir)) { Fail 'Update did not reject a missing installation' }
+Write-Host 'Installer smoke test passed: install, app start, upgrade, uninstall and missing-install rejection.'
