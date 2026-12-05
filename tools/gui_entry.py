@@ -3,6 +3,7 @@
     Dupster [FOLDER]            open the window, optionally with FOLDER chosen
     Dupster gui [FOLDER]        the same (used by the Explorer context menu)
     Dupster --version           print the version and quit
+    Dupster --check-update-connection  check the GitHub update endpoint
     Dupster --self-test         open the window, check it works, quit
 """
 
@@ -59,6 +60,12 @@ def main() -> int:
         from dupster import __version__
 
         print(f"Dupster {__version__}")
+        return 0
+    if args and args[0] == "--check-update-connection":
+        from dupster.application.updates import RELEASES_API, http_fetch
+
+        http_fetch(RELEASES_API)
+        print("Update endpoint TLS check passed")
         return 0
     if args and args[0] in ("--help", "-h"):
         print(__doc__.strip())

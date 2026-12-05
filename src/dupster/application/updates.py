@@ -11,6 +11,7 @@ import ntpath
 import os
 import platform
 import re
+import ssl
 import stat
 import sys
 import tempfile
@@ -243,7 +244,11 @@ def http_fetch(url: str, timeout: float = 10.0) -> bytes:
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+    # Frozen builds must not rely on an OpenSSL CA path from the build host.
+    import certifi
+
+    context = ssl.create_default_context(cafile=certifi.where())
+    with urllib.request.urlopen(request, timeout=timeout, context=context) as response:  # noqa: S310
         location = urlsplit(response.geturl())
         if location.scheme != "https" or location.hostname not in (
             "api.github.com",

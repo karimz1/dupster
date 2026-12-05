@@ -45,6 +45,7 @@ gui = [
     "PySide6-Essentials>=6.12.1,<6.13",
     "Pillow>=11.3",
     "pillow-heif>=1.0",
+    "certifi>=2024.2.2",
 ]
 # UI tests that drive the real QML screens (install together with gui and dev).
 gui-test = [
