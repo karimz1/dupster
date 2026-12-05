@@ -1398,6 +1398,10 @@
 <context>
     <name>UpdateBanner</name>
     <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
         <source>Downloading Dupster %1 …</source>
         <translation>正在下载 Dupster %1…</translation>
     </message>

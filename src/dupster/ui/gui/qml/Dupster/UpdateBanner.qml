@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // Slim, dismissible strip shown when GitHub has a newer stable release.
@@ -41,9 +42,13 @@ Rectangle {
             objectName: "updateNotesButton"
             variant: "ghost"
             text: qsTr("What's new")
-            trailingIcon: "external-link"
             implicitHeight: 36
-            onClicked: banner.u.openReleasePage()
+            onClicked: {
+                if (banner.u.releaseNotes)
+                    releaseNotes.open()
+                else
+                    banner.u.openReleasePage()
+            }
         }
         AppButton {
             objectName: "updateInstallButton"
@@ -60,6 +65,63 @@ Rectangle {
             tip: qsTr("Not now")
             implicitWidth: 34; implicitHeight: 34
             onClicked: banner.u.dismiss()
+        }
+    }
+
+    Popup {
+        id: releaseNotes
+        objectName: "updateNotesDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(640, parent.width - 24)
+        height: Math.min(480, parent.height - 24)
+        modal: true
+        focus: true
+        onAboutToShow: notesScroll.contentItem.contentY = 0
+        Overlay.modal: Rectangle { color: Theme.overlay }
+        background: Card { radius: Theme.radiusXl }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("What's new") + " · Dupster " + banner.u.latestVersion
+                    elide: Text.ElideRight
+                    font.family: Theme.font; font.pixelSize: Theme.textBase
+                    font.weight: Font.DemiBold
+                    color: Theme.text
+                }
+                IconButton {
+                    iconName: "x"
+                    tip: qsTr("Close")
+                    onClicked: releaseNotes.close()
+                }
+            }
+            ScrollView {
+                id: notesScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                TextArea {
+                    objectName: "updateNotesText"
+                    text: banner.u.releaseNotes
+                    textFormat: TextEdit.PlainText
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    font.family: Theme.font; font.pixelSize: Theme.textBase
+                    color: Theme.text
+                }
+            }
+            AppButton {
+                Layout.alignment: Qt.AlignRight
+                text: "GitHub"
+                trailingIcon: "external-link"
+                variant: "ghost"
+                onClicked: banner.u.openReleasePage()
+            }
         }
     }
 }

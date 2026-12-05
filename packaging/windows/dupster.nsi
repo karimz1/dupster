@@ -37,6 +37,7 @@ SetCompressor /SOLID lzma
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "nsDialogs.nsh"
+!include "Sections.nsh"
 !include "x64.nsh"
 
 Name "${APP}"
@@ -56,6 +57,7 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "© ${PUBLISHER}"
 Var AllUsers
 Var ScopeMine
 Var ScopeAll
+Var UpdatePid
 
 ; ---------------------------------------------------------------- look
 !define MUI_ICON "..\icons\dupster.ico"
@@ -78,7 +80,9 @@ Var ScopeAll
 ; ---------------------------------------------------------------- pages
 !insertmacro MUI_PAGE_WELCOME
 Page custom ScopePage ScopePageLeave
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipForUpdate
 !insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipForUpdate
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Dupster.exe"
@@ -113,6 +117,12 @@ LangString NeedAdmin ${LANG_SIMPCHINESE} "为所有人安装需要管理员权�
 LangString WrongArch ${LANG_ENGLISH} "This installer is for ${ARCH} PCs. Please download the matching Dupster installer."
 LangString WrongArch ${LANG_GERMAN} "Dieses Installationsprogramm ist für ${ARCH}-PCs. Bitte lade das passende Dupster-Installationsprogramm herunter."
 LangString WrongArch ${LANG_SIMPCHINESE} "此安装程序适用于 ${ARCH} 电脑，请下载对应的 Dupster 安装程序。"
+LangString UpdateInstallMissing ${LANG_ENGLISH} "The existing Dupster installation could not be found. Open the full installer to install Dupster again."
+LangString UpdateInstallMissing ${LANG_GERMAN} "Die vorhandene Dupster-Installation wurde nicht gefunden. Öffne das vollständige Setup, um Dupster erneut zu installieren."
+LangString UpdateInstallMissing ${LANG_SIMPCHINESE} "找不到现有的 Dupster 安装。请打开完整安装程序重新安装 Dupster。"
+LangString UpdateAppRunning ${LANG_ENGLISH} "Dupster is still running. Close all Dupster windows and try the update again."
+LangString UpdateAppRunning ${LANG_GERMAN} "Dupster läuft noch. Schließe alle Dupster-Fenster und versuche das Update erneut."
+LangString UpdateAppRunning ${LANG_SIMPCHINESE} "Dupster 仍在运行。请关闭所有 Dupster 窗口后重试更新。"
 LangString SecAppName ${LANG_ENGLISH} "Dupster"
 LangString SecAppName ${LANG_GERMAN} "Dupster"
 LangString SecAppName ${LANG_SIMPCHINESE} "Dupster"
@@ -161,7 +171,11 @@ Function Elevate
     SetErrorLevel 740 ; ERROR_ELEVATION_REQUIRED
     Quit
   ${EndIf}
-  ExecShell "runas" "$EXEPATH" "/ALLUSERS /ELEVATED"
+  StrCpy $0 "/ALLUSERS /ELEVATED"
+  ${If} $UpdatePid != ""
+    StrCpy $0 "$0 /UPDATE=$UpdatePid"
+  ${EndIf}
+  ExecShell "runas" "$EXEPATH" "$0"
   ${If} ${Errors}
     MessageBox MB_ICONEXCLAMATION "$(NeedAdmin)"
     Abort
@@ -244,9 +258,27 @@ Function .onInit
   Call UseCurrentUser
   ${GetParameters} $R0
   ClearErrors
+  ${GetOptions} $R0 "/UPDATE=" $UpdatePid
+  ${If} ${Errors}
+    StrCpy $UpdatePid ""
+  ${Else}
+    IntOp $UpdatePid $UpdatePid + 0
+  ${EndIf}
+  ClearErrors
   ${GetOptions} $R0 "/ALLUSERS" $R1
   ${IfNot} ${Errors}
     Call Elevate
+  ${EndIf}
+  ${If} $UpdatePid != ""
+    ReadRegStr $INSTDIR SHCTX "${APP_KEY}" "InstallDir"
+    ${If} $INSTDIR == ""
+    ${OrIfNot} ${FileExists} "$INSTDIR\Dupster.exe"
+      MessageBox MB_ICONSTOP "$(UpdateInstallMissing)" /SD IDOK
+      SetErrorLevel 2
+      Quit
+    ${EndIf}
+    Call KeepExistingComponents
+    Goto installer_language
   ${EndIf}
   ; An earlier install decides the default scope and folder.
   ReadRegStr $R2 HKLM "${APP_KEY}" "InstallDir"
@@ -264,6 +296,7 @@ Function .onInit
     StrCpy $INSTDIR $R2
   ${EndIf}
 
+  installer_language:
   ClearErrors
   ${GetOptions} $R0 "/ELEVATED" $R1
   ${If} ${Errors}
@@ -271,9 +304,15 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
+Function SkipForUpdate
+  ${If} $UpdatePid != ""
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Function ScopePage
-  ; Skip the question when we were restarted with admin rights for everyone.
   ${If} $AllUsers == 1
+  ${OrIf} $UpdatePid != ""
     Abort
   ${EndIf}
   !insertmacro MUI_HEADER_TEXT "$(ScopeTitle)" "$(ScopeSub)"
@@ -299,6 +338,19 @@ FunctionEnd
 ; ---------------------------------------------------------------- install
 Section "!$(SecAppName)" SecApp
   SectionIn RO
+  ${If} $UpdatePid != ""
+    ; Wait for the app to release the exe and its loaded libraries.
+    System::Call 'kernel32::OpenProcess(i 0x100000, i 0, i $UpdatePid) p .r0'
+    ${If} $0 P<> 0
+      System::Call 'kernel32::WaitForSingleObject(p r0, i 30000) i .r1'
+      System::Call 'kernel32::CloseHandle(p r0)'
+      ${If} $1 != 0
+        MessageBox MB_ICONSTOP "$(UpdateAppRunning)" /SD IDOK
+        SetErrorLevel 2
+        Abort
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
   SetOutPath "$INSTDIR"
   File /r "${SOURCE}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -348,6 +400,12 @@ Section "$(SecContextName)" SecContext
   WriteRegStr SHCTX "${BG_MENU_KEY}\command" "" "$\"$INSTDIR\Dupster.exe$\" gui $\"%V$\""
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
+
+Function KeepExistingComponents
+  !insertmacro UnselectSection ${SecMenu}
+  !insertmacro UnselectSection ${SecDesktop}
+  !insertmacro UnselectSection ${SecContext}
+FunctionEnd
 
 ; ---------------------------------------------------------------- uninstall
 Function un.onInit

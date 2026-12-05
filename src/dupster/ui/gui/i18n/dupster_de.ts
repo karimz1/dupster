@@ -1419,6 +1419,10 @@
 <context>
     <name>UpdateBanner</name>
     <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
         <source>Downloading Dupster %1 …</source>
         <translation>Dupster %1 wird geladen …</translation>
     </message>

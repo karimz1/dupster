@@ -7,6 +7,7 @@ access goes through a small ``fetch`` callable that tests replace.
 
 import hashlib
 import json
+import ntpath
 import os
 import platform
 import re
@@ -17,6 +18,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Callable, Optional
+from urllib.parse import urlsplit
 
 REPO = "karimz1/dupster"
 REPO_URL = f"https://github.com/{REPO}"
@@ -39,8 +41,9 @@ class UpdateError(Exception):
 class InstallKind(str, Enum):
     STANDALONE = "standalone"  # the terminal app binary from the releases page
     GUI_PORTABLE = "gui-portable"  # the portable desktop app .exe
+    GUI_INSTALLER = "gui-installer"  # the desktop app installed through NSIS
     APPIMAGE = "appimage"  # the desktop app AppImage
-    OTHER = "other"  # pip, pipx, Homebrew, installer, .app, source checkout ...
+    OTHER = "other"  # pip, pipx, Homebrew, .app, source checkout ...
 
 
 # Set by the packaged desktop app (tools/gui_entry.py) to say how it was shipped.
@@ -161,13 +164,13 @@ def install_kind(
     executable = executable or sys.executable
     package = env.get(PACKAGE_ENV)
     if package is not None:
-        # Desktop app: only the portable .exe and the AppImage replace
-        # themselves. The installer, the macOS .app and an unpacked folder
-        # open the release page instead.
         if package == "appimage" and env.get("APPIMAGE"):
             return InstallKind.APPIMAGE
         if package == "portable" and frozen:
             return InstallKind.GUI_PORTABLE
+        if package == "installed" and frozen and sys.platform == "win32":
+            if windows_install_scope(executable) is not None:
+                return InstallKind.GUI_INSTALLER
         return InstallKind.OTHER
     if env.get("APPIMAGE"):
         return InstallKind.APPIMAGE
@@ -176,13 +179,32 @@ def install_kind(
     return InstallKind.OTHER
 
 
+def windows_install_scope(executable: str) -> Optional[bool]:
+    """Return the registered installation scope, or None for an unregistered exe."""
+    import winreg
+
+    access = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
+    executable = ntpath.normcase(ntpath.normpath(executable))
+    for root, all_users in ((winreg.HKEY_CURRENT_USER, False), (winreg.HKEY_LOCAL_MACHINE, True)):
+        try:
+            with winreg.OpenKey(root, r"Software\Dupster", 0, access) as key:
+                install_dir, kind = winreg.QueryValueEx(key, "InstallDir")
+        except OSError:
+            continue
+        if kind == winreg.REG_SZ and executable == (
+            ntpath.normcase(ntpath.join(ntpath.normpath(install_dir), "Dupster.exe"))
+        ):
+            return all_users
+    return None
+
+
 def can_self_update(kind: InstallKind, system: Optional[str] = None) -> bool:
     system = system if system is not None else sys.platform
     if kind is InstallKind.APPIMAGE:
         return system == "linux"
     if kind is InstallKind.STANDALONE:
         return system in ("win32", "darwin", "linux")
-    if kind is InstallKind.GUI_PORTABLE:
+    if kind in (InstallKind.GUI_PORTABLE, InstallKind.GUI_INSTALLER):
         return system == "win32"
     return False
 
@@ -199,6 +221,8 @@ def update_asset(
         return name
     if kind is InstallKind.GUI_PORTABLE and base.startswith("dupster-windows-"):
         return base.replace("dupster-", "dupster-gui-", 1) + ".exe"
+    if kind is InstallKind.GUI_INSTALLER and base.startswith("dupster-windows-"):
+        return base.replace("dupster-", "dupster-setup-", 1) + ".exe"
     if kind is InstallKind.APPIMAGE and base.startswith("dupster-linux-"):
         return base.replace("dupster-", "dupster-gui-", 1) + ".AppImage"
     return None
@@ -213,10 +237,21 @@ def update_target(kind: InstallKind, env: Optional[dict] = None) -> str:
 
 
 def http_fetch(url: str, timeout: float = 10.0) -> bytes:
+    asset_prefix = f"{REPO_URL}/releases/download/"
+    if url != RELEASES_API and not url.startswith(asset_prefix):
+        raise UpdateError("Unexpected update download URL")
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        location = urlsplit(response.geturl())
+        if location.scheme != "https" or location.hostname not in (
+            "api.github.com",
+            "github.com",
+            "release-assets.githubusercontent.com",
+            "objects.githubusercontent.com",
+        ):
+            raise UpdateError("Unexpected update download redirect")
         return response.read()
 
 

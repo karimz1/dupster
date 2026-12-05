@@ -10,7 +10,7 @@ from PySide6.QtCore import QPointF
 
 from dupster.application import updates as up
 
-from .helpers import click, find, find_all, pump, type_text
+from .helpers import click, find, find_all, pump, type_text, wait_for
 
 
 def _write(p: Path, data: bytes, mtime: float) -> str:
@@ -408,13 +408,16 @@ def test_links_open_in_the_browser(qtbot, make_ui, demo, desktop):
     assert warnings == []
 
 
-def _fake_releases(binary: bytes, name: str, *, other_assets=(), download: bytes | None = None):
+def _fake_releases(
+    binary: bytes, name: str, *, other_assets=(), download: bytes | None = None, notes=""
+):
     payload = [
         {
             "tag_name": "v9.9.9",
             "prerelease": False,
             "draft": False,
             "html_url": "https://github.com/karimz1/dupster/releases/tag/v9.9.9",
+            "body": notes,
             "assets": [
                 {"name": n, "browser_download_url": f"https://dl/{n}"}
                 for n in (name, up.CHECKSUMS_ASSET, *other_assets)
@@ -431,7 +434,7 @@ def _fake_releases(binary: bytes, name: str, *, other_assets=(), download: bytes
     return lambda url: routes[url]
 
 
-@pytest.mark.parametrize("package", [None, "installed"], ids=["pip", "windows-installer"])
+@pytest.mark.parametrize("package", [None, "installed"], ids=["pip", "unregistered-folder"])
 def test_update_banner_opens_the_release_page(qtbot, make_ui, demo, desktop, package):
     root, _ = demo
     fetch = _fake_releases(
@@ -464,6 +467,55 @@ def test_update_banner_opens_the_release_page(qtbot, make_ui, demo, desktop, pac
     click(window, find(window, "updateDismissButton"))
     pump(200)
     assert find(window, "updateBanner") is None
+    assert warnings == []
+
+
+@pytest.mark.parametrize("valid_setup", [True, False], ids=["verified", "tampered"])
+def test_windows_update_downloads_and_launches_nsis_setup(
+    make_ui, tmp_path, desktop, monkeypatch, valid_setup
+):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    name = "dupster-setup-windows-amd64.exe"
+    fetch = _fake_releases(
+        b"NEW SETUP",
+        name,
+        other_assets=("dupster-gui-windows-amd64.exe",),
+        download=None if valid_setup else b"TAMPERED",
+        notes="## Improvements\n\n**Faster previews.**\n\n<!-- dupster-downloads -->\nDownload links",
+    )
+    controller, window, warnings = make_ui(fetch=fetch)
+    updater = controller.updater
+    updater.kind = up.InstallKind.GUI_INSTALLER
+    updater.platform = "win32"
+    monkeypatch.setattr(up.platform, "machine", lambda: "AMD64")
+    target = tmp_path / name
+    updater.target = str(target)
+    launched = []
+    updater.run_installer = launched.append
+
+    updater.check(True)
+    wait_for(lambda: updater.state == "available")
+    click(window, find(window, "updateNotesButton"))
+    notes = find(window, "updateNotesText")
+    assert notes.property("text") == "Improvements\nFaster previews."
+    QTest.keyClick(window, Qt.Key.Key_Escape)
+    wait_for(lambda: find(window, "updateNotesText") is None)
+    install = find(window, "updateInstallButton")
+    assert install.property("text") == "Update now"
+    click(window, install)
+    if valid_setup:
+        wait_for(lambda: updater.state == "installed")
+        assert target.read_bytes() == b"NEW SETUP"
+        assert launched == [str(target)]
+        assert desktop.urls == []
+    else:
+        wait_for(lambda: desktop.urls)
+        assert updater.state == "available"
+        assert not target.exists()
+        assert launched == []
+        assert "could not be installed" in find(window, "toastMessage").property("text")
     assert warnings == []
 
 
@@ -560,6 +612,22 @@ def test_update_restart_resets_frozen_environment(monkeypatch, result, started):
     process.setArguments.assert_called_once_with(["gui"])
     environment = process.setProcessEnvironment.call_args.args[0]
     assert environment.value("PYINSTALLER_RESET_ENVIRONMENT") == "1"
+
+
+@pytest.mark.parametrize("scope", [False, True])
+def test_nsis_launcher_passes_scope_and_running_app_pid(monkeypatch, scope):
+    from unittest.mock import Mock
+
+    from dupster.ui.gui import updater
+
+    monkeypatch.setattr(up, "windows_install_scope", lambda executable: scope)
+    launch = Mock()
+    monkeypatch.setattr(updater, "_launch_and_quit", launch)
+    updater.launch_installer("setup.exe")
+    args = [f"/UPDATE={os.getpid()}"]
+    if scope:
+        args.append("/ALLUSERS")
+    launch.assert_called_once_with("setup.exe", args)
 
 
 def test_update_check_failure_is_silent_and_can_be_turned_off(qtbot, make_ui, demo, settings):

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Added
+- Windows desktop app: install updates from inside Dupster when it was installed with the NSIS setup. Dupster checks the download before starting the installer.
+- Desktop app: read the new version's release notes from the update banner.
+- GitHub releases: find the desktop and terminal downloads in separate platform tables.
+
+### Changed
+- Desktop app: adjust interface scaling live in Settings and use the revised Review layout.
+
 ## [1.0.0] - 2026-12-04
 
 First major stable release of Dupster.
