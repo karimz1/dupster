@@ -275,7 +275,8 @@ class GroupModel(QAbstractListModel):
     def refresh_all(self, roles: tuple = ()) -> None:
         if self._visible:
             self.dataChanged.emit(
-                self.index(0, 0), self.index(len(self._visible) - 1, 0),
+                self.index(0, 0),
+                self.index(len(self._visible) - 1, 0),
                 [ROLES[role] for role in roles],
             )
 

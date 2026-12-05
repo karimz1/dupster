@@ -69,9 +69,10 @@ def test_review_focus_expands_the_same_list_and_keeps_actions(make_ui, tmp_path,
     assert desktop.urls == ["https://github.com/karimz1/dupster"]
     assert find(window, "autoSelectButton") is not None
     assert find(window, "moveToTrashButton").property("enabled")
-    assert results.mapToScene(QPointF(0, results.height())).y() <= find(
-        window, "resultsActionBar"
-    ).mapToScene(QPointF()).y()
+    assert (
+        results.mapToScene(QPointF(0, results.height())).y()
+        <= find(window, "resultsActionBar").mapToScene(QPointF()).y()
+    )
 
     marked = controller.markedCount
     click(window, find(window, "markResultFile_" + files[1].path))
@@ -100,8 +101,15 @@ def test_review_focus_expands_the_same_list_and_keeps_actions(make_ui, tmp_path,
         pump(150)
         click(window, find(window, "toggleResultsFocus"))
         assert window.property("resultsFocused")
-        for name in ("toggleResultsFocus", "focusRepoButton", view_button,
-                     "moveToTrashButton", "searchBox", "focusKindFilter", "extensionFilter"):
+        for name in (
+            "toggleResultsFocus",
+            "focusRepoButton",
+            view_button,
+            "moveToTrashButton",
+            "searchBox",
+            "focusKindFilter",
+            "extensionFilter",
+        ):
             item = find(window, name)
             center = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
             assert 0 < center.x() < window.width(), (scale, name)
@@ -164,7 +172,9 @@ def test_review_focus_keeps_search_and_extension_filters(make_ui, tmp_path):
     controller, window, warnings = make_ui()
     documents = [GuiFile(str(tmp_path / name), 2048, 1) for name in ("notes.txt", "copy.txt")]
     binaries = [GuiFile(str(tmp_path / name), 2048, 1) for name in ("a.bin", "b.bin")]
-    controller.load_groups([GuiGroup(1, "abcd", 2048, documents), GuiGroup(2, "ef01", 2048, binaries)])
+    controller.load_groups(
+        [GuiGroup(1, "abcd", 2048, documents), GuiGroup(2, "ef01", 2048, binaries)]
+    )
     controller._set_page("results")
     window.resize(900, 600)
     wait_for(lambda: not find(window, "pageStack").property("busy"))
@@ -206,7 +216,9 @@ def test_review_can_fold_visible_groups_and_jump_between_them(make_ui, tmp_path)
     controller, window, warnings = make_ui()
     groups = []
     for index in range(1, 4):
-        copies = [GuiFile(str(tmp_path / f"group-{index}-copy-{i}.bin"), 2048, i) for i in range(12)]
+        copies = [
+            GuiFile(str(tmp_path / f"group-{index}-copy-{i}.bin"), 2048, i) for i in range(12)
+        ]
         groups.append(GuiGroup(index, str(index), 2048, copies))
     controller.load_groups(groups)
     controller.setViewMode("list")

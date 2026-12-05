@@ -30,7 +30,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from dupster import __version__
-from dupster.ui.gui import ui_scale
 from dupster.application import removal_log
 from dupster.application.cleanup import (
     TRASH_ACCESS_DENIED,
@@ -53,6 +52,7 @@ from dupster.application.updates import REPO_URL
 from dupster.domain.filetypes import FileKind, kind_filter
 from dupster.domain.models import ScanCancelled
 from dupster.infrastructure.filesystem import is_hidden, open_file
+from dupster.ui.gui import ui_scale
 from dupster.ui.gui.i18n import LANGUAGES, Language, resolve
 from dupster.ui.gui.models import GroupModel, GuiFile, GuiGroup, file_url
 from dupster.ui.gui.previews import image_dimensions, read_text, supports_text, thumb_url
