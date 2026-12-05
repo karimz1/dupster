@@ -1,7 +1,7 @@
 """Background update check for the desktop app.
 
-The check runs on a worker thread, never blocks the window and stays silent
-when it fails (offline, rate limited, GitHub down). Standalone builds and
+The check runs on a worker thread and startup failures stay silent.
+Manual check failures show the reason in Settings. Standalone builds and
 Windows installer builds can update after verifying SHA256SUMS.txt.
 """
 
@@ -37,7 +37,7 @@ STARTUP_DELAY_MS = 2500
 
 class _CheckWorker(QObject):
     found = Signal(int, object)
-    done = Signal(int, bool)
+    done = Signal(int, str)
 
     def __init__(self, generation: int, current: str, fetch: up.Fetch):
         super().__init__()
@@ -49,13 +49,14 @@ class _CheckWorker(QObject):
     def _run(self) -> None:
         try:
             release = up.check_for_update(self._current, fetch=self._fetch)
-        except Exception:  # noqa: BLE001 - an update check must never bother the user
-            self.done.emit(self._generation, False)
+        except Exception as exc:  # noqa: BLE001 - report failed network and release parsing
+            detail = " ".join(str(exc).split())[:300] or type(exc).__name__
+            self.done.emit(self._generation, detail)
             return
         if release is not None:
             self.found.emit(self._generation, release)
         else:
-            self.done.emit(self._generation, True)
+            self.done.emit(self._generation, "")
 
 
 class _InstallWorker(QObject):
@@ -152,6 +153,7 @@ class Updater(QObject):
         self._open_url = open_url
         self._current = current
         self._state = "idle"
+        self._check_error = ""
         self._release: Optional[up.Release] = None
         self._dismissed = False
         self._generation = 0
@@ -192,6 +194,10 @@ class Updater(QObject):
     @Property(str, notify=changed)
     def state(self) -> str:
         return self._state
+
+    @Property(str, notify=changed)
+    def checkError(self) -> str:  # noqa: N802
+        return self._check_error
 
     @Property(str, notify=changed)
     def currentVersion(self) -> str:  # noqa: N802
@@ -243,6 +249,7 @@ class Updater(QObject):
             return
         self._generation += 1
         self._state = "checking"
+        self._check_error = ""
         self._manual = manual
         worker = _CheckWorker(self._generation, self._current, self.fetch)
         worker.found.connect(self._on_found)
@@ -260,12 +267,13 @@ class Updater(QObject):
         self._dismissed = False
         self.changed.emit()
 
-    @Slot(int, bool)
-    def _on_done(self, generation: int, succeeded: bool) -> None:
+    @Slot(int, str)
+    def _on_done(self, generation: int, error: str) -> None:
         if generation != self._generation:
             return
-        if not succeeded:
+        if error:
             self._state = "check_failed" if self._manual else "idle"
+            self._check_error = error if self._manual else ""
             self.changed.emit()
             return
         self._state = "current"

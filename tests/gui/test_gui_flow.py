@@ -630,26 +630,32 @@ def test_nsis_launcher_passes_scope_and_running_app_pid(monkeypatch, scope):
     launch.assert_called_once_with("setup.exe", args)
 
 
-def test_update_check_failure_is_silent_and_can_be_turned_off(qtbot, make_ui, demo, settings):
-    root, _ = demo
-    controller, window, warnings = make_ui(root)  # fetch raises OSError
+def test_update_check_failure_shows_details_only_for_manual_checks(make_ui, settings):
+    controller, window, warnings = make_ui()  # fetch raises OSError("offline")
     toasts = []
     controller.toast.connect(lambda m, t: toasts.append(m))
     controller.updater.check(False)
-    qtbot.waitUntil(lambda: controller.updater.state == "idle", timeout=20_000)
+    wait_for(lambda: controller.updater.state == "idle")
     assert toasts == [] and find(window, "updateBanner") is None
-
-    controller.updater.check(True)
-    qtbot.waitUntil(lambda: controller.updater.state == "check_failed", timeout=20_000)
-    assert toasts == [] and find(window, "updateBanner") is None
+    assert controller.updater.checkError == ""
 
     click(window, find(window, "settingsButton"))
-    pump(300)
+    wait_for(lambda: find(window, "settingsDialog").property("opened"))
+    assert find(window, "updateErrorDetails") is None
     assert controller.updater.enabled
     click(window, find(window, "autoUpdateCheck"))
     assert not controller.updater.enabled
     assert settings.value("updates/check") in (False, "false")
-    controller.updater.state  # noqa: B018 - still readable
+
+    click(window, find(window, "checkUpdatesButton"))
+    wait_for(lambda: controller.updater.state == "check_failed")
+    assert find(window, "updateErrorDetails").property("text") == "offline"
+    assert toasts == [] and find(window, "updateBanner") is None
+
+    controller.updater.fetch = lambda _url: b"[]"
+    click(window, find(window, "checkUpdatesButton"))
+    wait_for(lambda: controller.updater.state == "current")
+    assert find(window, "updateErrorDetails") is None
     assert warnings == []
 
 

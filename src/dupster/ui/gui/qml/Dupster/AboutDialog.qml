@@ -232,6 +232,16 @@ Popup {
                         font.family: Theme.font; font.pixelSize: Theme.textMd
                         color: dialog.u.state === "available" ? Theme.success : Theme.textMuted
                     }
+                    Text {
+                        objectName: "updateErrorDetails"
+                        Layout.fillWidth: true
+                        visible: dialog.u.state === "check_failed" && text.length > 0
+                        text: dialog.u.checkError
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.family: Theme.font; font.pixelSize: Theme.textMd
+                        color: Theme.textMuted
+                    }
                     AppButton {
                         objectName: "checkUpdatesButton"
                         Layout.alignment: Qt.AlignRight
