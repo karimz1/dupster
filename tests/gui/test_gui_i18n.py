@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("PySide6.QtQuick")
 
-from .helpers import click, find, pump  # noqa: E402
+from .helpers import click, find, pump, wait_for  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 I18N = ROOT / "src" / "dupster" / "ui" / "gui" / "i18n"
@@ -115,24 +115,30 @@ def test_plural_forms_and_sizes_follow_the_language(make_ui, settings):
     assert controller.formatSize(2_500_000) == "2.4 MB"
 
 
-def test_switching_language_in_about_updates_the_visible_text(make_ui, settings):
+def test_switching_language_in_settings_updates_the_visible_text(make_ui, settings):
     controller, window, warnings = make_ui()
     assert find(window, "startTitle").property("text") == "Find duplicate files, free up space"
 
-    click(window, find(window, "aboutButton"))
+    click(window, find(window, "settingsButton"))
     pump(300)
-    click(window, find(window, "languagePicker_de"))
+    click(window, find(window, "languagePicker"))
+    wait_for(lambda: find(window, "languagePickerOption_2") is not None)
+    click(window, find(window, "languagePickerOption_2"))
     pump(150)
     assert controller.languageCode == "de"
     assert settings.value("language") == "de"
     assert find(window, "startTitle").property("text") == "Doppelte Dateien finden, Platz schaffen"
     assert find(window, "startScanButton").property("text") == "Suche starten"
 
-    click(window, find(window, "languagePicker_zh_CN"))
+    click(window, find(window, "languagePicker"))
+    wait_for(lambda: find(window, "languagePickerOption_3") is not None)
+    click(window, find(window, "languagePickerOption_3"))
     pump(150)
     assert find(window, "startTitle").property("text") == "查找重复文件，释放空间"
 
-    click(window, find(window, "languagePicker_en"))
+    click(window, find(window, "languagePicker"))
+    wait_for(lambda: find(window, "languagePickerOption_1") is not None)
+    click(window, find(window, "languagePickerOption_1"))
     pump(150)
     assert find(window, "startTitle").property("text") == "Find duplicate files, free up space"
     assert not [w for w in warnings if "Dupster" in w], warnings

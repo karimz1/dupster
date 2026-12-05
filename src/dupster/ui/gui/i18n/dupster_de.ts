@@ -581,6 +581,34 @@
         <source>Keep</source>
         <translation>Behalten</translation>
     </message>
+    <message>
+        <source>Expand group</source>
+        <translation>Gruppe aufklappen</translation>
+    </message>
+    <message>
+        <source>Collapse group</source>
+        <translation>Gruppe einklappen</translation>
+    </message>
+    <message>
+        <source>Ignored</source>
+        <translation>Ignoriert</translation>
+    </message>
+    <message>
+        <source>Ignore group</source>
+        <translation>Gruppe ignorieren</translation>
+    </message>
+    <message>
+        <source>Include group again</source>
+        <translation>Gruppe wieder einbeziehen</translation>
+    </message>
+    <message>
+        <source>File actions</source>
+        <translation>Dateiaktionen</translation>
+    </message>
+    <message>
+        <source>%1 of %2 marked for removal</source>
+        <translation>%1 von %2 zum Entfernen markiert</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -657,8 +685,8 @@
         <translation>Dupster auf GitHub</translation>
     </message>
     <message>
-        <source>About and updates</source>
-        <translation>Info und Updates</translation>
+        <source>Settings</source>
+        <translation>Einstellungen</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -675,6 +703,18 @@
     <message>
         <source>Dark</source>
         <translation>Dunkel</translation>
+    </message>
+    <message>
+        <source>Interface scale</source>
+        <translation>Oberflächenskalierung</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
     </message>
 </context>
 <context>
@@ -1051,6 +1091,26 @@
     <message>
         <source>Move to %1</source>
         <translation>In den %1</translation>
+    </message>
+    <message>
+        <source>Focus results</source>
+        <translation>Ergebnisse maximieren</translation>
+    </message>
+    <message>
+        <source>Show overview</source>
+        <translation>Übersicht anzeigen</translation>
+    </message>
+    <message>
+        <source>File types</source>
+        <translation>Dateitypen</translation>
+    </message>
+    <message>
+        <source>Collapse all groups</source>
+        <translation>Alle Gruppen einklappen</translation>
+    </message>
+    <message>
+        <source>Expand all groups</source>
+        <translation>Alle Gruppen aufklappen</translation>
     </message>
 </context>
 <context>

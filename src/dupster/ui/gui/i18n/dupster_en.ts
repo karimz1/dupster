@@ -581,6 +581,34 @@
         <source>Keep</source>
         <translation>Keep</translation>
     </message>
+    <message>
+        <source>Expand group</source>
+        <translation>Expand group</translation>
+    </message>
+    <message>
+        <source>Collapse group</source>
+        <translation>Collapse group</translation>
+    </message>
+    <message>
+        <source>Ignored</source>
+        <translation>Ignored</translation>
+    </message>
+    <message>
+        <source>Ignore group</source>
+        <translation>Ignore group</translation>
+    </message>
+    <message>
+        <source>Include group again</source>
+        <translation>Include group again</translation>
+    </message>
+    <message>
+        <source>File actions</source>
+        <translation>File actions</translation>
+    </message>
+    <message>
+        <source>%1 of %2 marked for removal</source>
+        <translation>%1 of %2 marked for removal</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -657,8 +685,8 @@
         <translation>Dupster on GitHub</translation>
     </message>
     <message>
-        <source>About and updates</source>
-        <translation>About and updates</translation>
+        <source>Settings</source>
+        <translation>Settings</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -675,6 +703,18 @@
     <message>
         <source>Dark</source>
         <translation>Dark</translation>
+    </message>
+    <message>
+        <source>Interface scale</source>
+        <translation>Interface scale</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Close</translation>
     </message>
 </context>
 <context>
@@ -1051,6 +1091,26 @@
     <message>
         <source>Move to %1</source>
         <translation>Move to %1</translation>
+    </message>
+    <message>
+        <source>Focus results</source>
+        <translation>Focus results</translation>
+    </message>
+    <message>
+        <source>Show overview</source>
+        <translation>Show overview</translation>
+    </message>
+    <message>
+        <source>File types</source>
+        <translation>File types</translation>
+    </message>
+    <message>
+        <source>Collapse all groups</source>
+        <translation>Collapse all groups</translation>
+    </message>
+    <message>
+        <source>Expand all groups</source>
+        <translation>Expand all groups</translation>
     </message>
 </context>
 <context>

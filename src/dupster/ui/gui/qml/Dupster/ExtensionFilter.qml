@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 Button {
     id: filter
     objectName: "extensionFilter"
+    property bool compact: false
 
     readonly property var selection: backend.filterExtensions
     readonly property var available: backend.groups.extensions
@@ -23,7 +24,7 @@ Button {
         else menu.open()
     }
 
-    implicitWidth: Math.min(220, implicitContentWidth + leftPadding + rightPadding)
+    implicitWidth: compact ? 34 : Math.min(220, implicitContentWidth + leftPadding + rightPadding)
     implicitHeight: 34
     leftPadding: 13
     rightPadding: 30
@@ -32,9 +33,12 @@ Button {
     font.weight: Font.Medium
     hoverEnabled: true
     Accessible.name: displayText
+    ToolTip.visible: compact && hovered
+    ToolTip.text: displayText
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     contentItem: Text {
+        visible: !filter.compact
         text: filter.displayText
         font: filter.font
         color: filter.foreground
@@ -42,9 +46,9 @@ Button {
         verticalAlignment: Text.AlignVCenter
     }
     Icon {
-        x: filter.width - width - 10
+        x: filter.compact ? (filter.width - width) / 2 : filter.width - width - 10
         y: (filter.height - height) / 2
-        name: "chevron-down"
+        name: filter.compact ? "file-text" : "chevron-down"
         size: 15
         color: filter.foreground
     }

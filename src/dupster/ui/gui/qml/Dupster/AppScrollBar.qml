@@ -5,6 +5,7 @@ import QtQuick.Controls.Basic
 // visible track and a handle that grows when hovered or dragged.
 ScrollBar {
     id: bar
+    property color thumbColor: Theme.textSubtle
     readonly property bool needed: size < 0.999
     policy: needed ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
     minimumSize: 0.08
@@ -24,7 +25,7 @@ ScrollBar {
         implicitWidth: 6
         implicitHeight: 6
         radius: Math.min(width, height) / 2
-        color: bar.pressed ? Theme.accent : (bar.hovered ? Theme.textMuted : Theme.textSubtle)
+        color: bar.pressed ? Theme.accent : (bar.hovered ? Theme.textMuted : bar.thumbColor)
         opacity: bar.needed ? 0.9 : 0
         Behavior on color { ColorAnimation { duration: Theme.fast } }
     }

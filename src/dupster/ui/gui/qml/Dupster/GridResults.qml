@@ -29,6 +29,7 @@ GridView {
         required property int markedCount
         required property string thumbUrl
         required property bool isImage
+        required property bool ignored
         readonly property bool current: backend.currentGroup === groupIndex
         width: grid.cellWidth
         height: grid.cellHeight
@@ -60,6 +61,7 @@ GridView {
                 anchors.top: parent.top
                 anchors.margins: 8
                 height: Math.round(width * 0.75)
+                opacity: cell.ignored ? 0.55 : 1
                 // A hint of the stacked copies behind the picture.
                 Rectangle {
                     anchors.left: parent.left; anchors.right: parent.right
@@ -121,9 +123,10 @@ GridView {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
-                        text: qsTr("Save %1").arg(backend.formatSize(cell.reclaimable))
+                        text: cell.ignored ? qsTranslate("ListResults", "Ignored")
+                                          : qsTr("Save %1").arg(backend.formatSize(cell.reclaimable))
                         font.family: Theme.font; font.pixelSize: Theme.textMd; font.weight: Font.DemiBold
-                        color: Theme.success
+                        color: cell.ignored ? Theme.textMuted : Theme.success
                     }
                 }
             }

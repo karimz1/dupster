@@ -102,6 +102,45 @@ def test_rules_filters_and_views(qapp, settings, library):
         assert controller.viewMode == mode
 
 
+def test_ignored_group_stays_out_of_cleanup_and_can_be_included_again(qapp, settings, library):
+    from dupster.ui.gui.models import GuiFile, GuiGroup
+
+    root, files = library
+    controller, trashed = make_controller(qapp, settings, root)
+    photos = {files["original"], files["backup"], files["copy"]}
+    groups = []
+    for index, paths in enumerate((sorted(photos), [files["doc"], files["doc_copy"]]), 1):
+        copies = [GuiFile(path, os.path.getsize(path), os.path.getmtime(path)) for path in paths]
+        groups.append(GuiGroup(index, str(index), copies[0].size, copies))
+    controller.load_groups(groups)
+    controller.selectFile(files["copy"])
+    group = controller.currentGroup
+
+    controller.toggleGroupIgnored(group)
+    assert controller.selectionEdited
+    assert controller.markedCount == 1
+    assert not controller.preview["canMark"]
+    assert not any(file["canMark"] for file in controller.currentFiles)
+    controller.toggleGroupCollapsed(group)
+    controller.toggleMark(files["copy"])
+    controller.keepOnly(files["original"])
+    controller.setSortMode("name")
+    controller.applyRule("newest")
+    assert photos.isdisjoint(controller._marked)
+
+    controller.toggleGroupIgnored(group)
+    assert controller.preview["canMark"]
+    assert photos.isdisjoint(controller._marked)
+    controller.toggleMark(files["copy"])
+    assert files["copy"] in controller._marked
+    controller.toggleGroupIgnored(group)
+
+    controller.removeMarked()
+    wait_for(lambda: controller.page == "done")
+    assert trashed == [files["doc"]]
+    assert all(os.path.exists(path) for path in photos)
+
+
 def test_the_desktop_app_has_no_dry_run(qapp, settings, library):
     root, _ = library
     controller, _ = make_controller(qapp, settings, root)

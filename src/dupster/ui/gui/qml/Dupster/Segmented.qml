@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // A pill-shaped segmented control. model: [{value, label, icon}]
@@ -59,6 +60,9 @@ Rectangle {
                 required property var modelData
                 objectName: (seg.objectName || "segment") + "_" + modelData.value
                 readonly property bool selected: modelData.value === seg.value
+                ToolTip.visible: seg.iconOnly && ma.containsMouse && !!modelData.label
+                ToolTip.text: modelData.label || ""
+                ToolTip.delay: 500
                 width: seg.iconOnly ? seg.height - 8 + 6 : content.implicitWidth + (seg.compact ? 24 : 30)
                 height: seg.height - 8
                 RowLayout {

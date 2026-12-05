@@ -39,6 +39,8 @@ class GuiGroup:
     digest: str
     size: int
     files: list = field(default_factory=list)
+    ignored: bool = False
+    collapsed: bool = False
 
     @property
     def title(self) -> str:
@@ -89,6 +91,8 @@ ROLE_NAMES = [
     "thumbUrl",
     "isImage",
     "folderHint",
+    "ignored",
+    "collapsed",
 ]
 ROLES = {name: Qt.ItemDataRole.UserRole + 1 + i for i, name in enumerate(ROLE_NAMES)}
 
@@ -99,6 +103,7 @@ class GroupModel(QAbstractListModel):
     """Visible duplicate groups. Marks live in a shared set owned by the controller."""
 
     extensionsChanged = Signal()
+    collapsedChanged = Signal()
 
     def __init__(self, marked: set, parent=None):
         super().__init__(parent)
@@ -152,6 +157,10 @@ class GroupModel(QAbstractListModel):
         if role == ROLES["folderHint"]:
             folders = sorted({os.path.basename(f.folder) or f.folder for f in g.files})
             return ", ".join(folders[:3]) + (" …" if len(folders) > 3 else "")
+        if role == ROLES["ignored"]:
+            return g.ignored
+        if role == ROLES["collapsed"]:
+            return g.collapsed
         return None
 
     def file_dicts(self, g: GuiGroup) -> list:
@@ -168,7 +177,7 @@ class GroupModel(QAbstractListModel):
                 "size": float(f.size),
                 "modified": self.date_fn(f.mtime),
                 "marked": self.is_marked(f.path),
-                "canMark": self.can_mark(f.path),
+                "canMark": not g.ignored and self.can_mark(f.path),
                 "isImage": f.preview == "image",
                 "kind": g.kind.value,
                 "isNewest": len(g.files) > 1 and f.mtime == newest and newest != oldest,
@@ -189,6 +198,25 @@ class GroupModel(QAbstractListModel):
     @Property("QStringList", notify=extensionsChanged)
     def extensions(self) -> list[str]:
         return self._extensions
+
+    @Property(bool, notify=collapsedChanged)
+    def allVisibleCollapsed(self) -> bool:  # noqa: N802
+        return bool(self._visible) and all(group.collapsed for group in self._visible)
+
+    def set_group_collapsed(self, group: GuiGroup, collapsed: bool) -> None:
+        if group.collapsed != collapsed:
+            group.collapsed = collapsed
+            self.refresh_group(group.index, ("collapsed",))
+            self.collapsedChanged.emit()
+
+    def toggle_visible_collapsed(self) -> None:
+        if not self._visible:
+            return
+        collapsed = not self.allVisibleCollapsed
+        for group in self._visible:
+            group.collapsed = collapsed
+        self.refresh_all(("collapsed",))
+        self.collapsedChanged.emit()
 
     def set_groups(self, groups: list) -> None:
         self._groups = list(groups)
@@ -235,17 +263,21 @@ class GroupModel(QAbstractListModel):
             rows.sort(key=lambda g: (-g.reclaimable, g.index))
         self._visible = rows
         self.endResetModel()
+        self.collapsedChanged.emit()
 
-    def refresh_group(self, group_index: int) -> None:
+    def refresh_group(self, group_index: int, roles: tuple = ()) -> None:
         for row, g in enumerate(self._visible):
             if g.index == group_index:
                 idx = self.index(row, 0)
-                self.dataChanged.emit(idx, idx)
+                self.dataChanged.emit(idx, idx, [ROLES[role] for role in roles])
                 return
 
-    def refresh_all(self) -> None:
+    def refresh_all(self, roles: tuple = ()) -> None:
         if self._visible:
-            self.dataChanged.emit(self.index(0, 0), self.index(len(self._visible) - 1, 0))
+            self.dataChanged.emit(
+                self.index(0, 0), self.index(len(self._visible) - 1, 0),
+                [ROLES[role] for role in roles],
+            )
 
     def drop_paths(self, removed: set) -> None:
         """Forget removed files; groups left with a single file are no longer duplicates."""

@@ -388,7 +388,7 @@ def test_links_open_in_the_browser(qtbot, make_ui, demo, desktop):
         "https://www.paypal.com/paypalme/KarimZouine972",
         "https://github.com/karimz1/dupster",
     ]
-    click(window, find(window, "aboutButton"))
+    click(window, find(window, "settingsButton"))
     pump(300)
     assert find(window, "aboutVersion").property("text") == f"Version {controller.appVersion}"
     from dupster import __version__
@@ -571,7 +571,7 @@ def test_update_check_failure_is_silent_and_can_be_turned_off(qtbot, make_ui, de
     qtbot.waitUntil(lambda: controller.updater.state == "current", timeout=20_000)
     assert toasts == [] and find(window, "updateBanner") is None
 
-    click(window, find(window, "aboutButton"))
+    click(window, find(window, "settingsButton"))
     pump(300)
     assert controller.updater.enabled
     click(window, find(window, "autoUpdateCheck"))

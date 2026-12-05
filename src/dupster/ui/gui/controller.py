@@ -30,6 +30,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
 from dupster import __version__
+from dupster.ui.gui import ui_scale
 from dupster.application import removal_log
 from dupster.application.cleanup import (
     TRASH_ACCESS_DENIED,
@@ -314,6 +315,7 @@ class Controller(QObject):
     viewChanged = Signal()
     removalChanged = Signal()
     themeChanged = Signal()
+    uiScaleChanged = Signal()
     languageChanged = Signal()
     stepsChanged = Signal()
     toast = Signal(str, str)
@@ -334,6 +336,7 @@ class Controller(QObject):
         self._min_size_index = 0
         self._skip_hidden = True
         self._theme = str(self._settings.value("theme", "system"))
+        self._ui_scale = ui_scale.saved_scale(self._settings)
         self.engine = None  # set by create_engine, so a language switch can retranslate QML
         self._language = str(self._settings.value("language", "system"))
         self._lang = Language(self)
@@ -499,8 +502,10 @@ class Controller(QObject):
 
     @Property(bool, notify=resultsChanged)
     def selectionEdited(self) -> bool:  # noqa: N802
-        """Files were ticked by hand, so a new scan would throw work away."""
-        return bool(self._marked) and self._rule == ""
+        """A new scan would discard manual marks or ignored groups."""
+        return (bool(self._marked) and self._rule == "") or any(
+            group.ignored for group in self._model.groups
+        )
 
     @Slot(str, int, bool)
     def rescanWith(self, kind: str, min_size_index: int, skip_hidden: bool) -> None:  # noqa: N802
@@ -631,6 +636,22 @@ class Controller(QObject):
             self._theme = mode
             self._settings.setValue("theme", mode)
             self.themeChanged.emit()
+
+    @Property(int, notify=uiScaleChanged)
+    def uiScale(self) -> int:  # noqa: N802
+        return self._ui_scale
+
+    @Property("QVariantList", constant=True)
+    def uiScaleOptions(self) -> list:  # noqa: N802
+        return list(ui_scale.OPTIONS)
+
+    @Slot(int)
+    def setUiScale(self, scale: int) -> None:  # noqa: N802
+        if scale in ui_scale.OPTIONS and scale != self._ui_scale:
+            self._ui_scale = scale
+            self._settings.setValue(ui_scale.SETTING, scale)
+            self._settings.sync()
+            self.uiScaleChanged.emit()
 
     # ----------------------------------------------------------------- setup
     @Property(str, notify=setupChanged)
@@ -1033,10 +1054,31 @@ class Controller(QObject):
         self.resultsChanged.emit()
         self.selectionChanged.emit()
 
+    @Slot(int)
+    def toggleGroupCollapsed(self, index: int) -> None:  # noqa: N802
+        group = self._group(index)
+        if group is not None:
+            self._model.set_group_collapsed(group, not group.collapsed)
+
+    @Slot()
+    def toggleVisibleGroupsCollapsed(self) -> None:  # noqa: N802
+        self._model.toggle_visible_collapsed()
+
+    @Slot(int)
+    def toggleGroupIgnored(self, index: int) -> None:  # noqa: N802
+        group = self._group(index)
+        if group is None or self._removing:
+            return
+        group.ignored = not group.ignored
+        if group.ignored:
+            self._marked.difference_update(f.path for f in group.files)
+        self._model.set_group_collapsed(group, group.ignored)
+        self._marks_changed(group)
+
     @Slot(str)
     def toggleMark(self, path: str) -> None:  # noqa: N802
         group = self._group_of(path)
-        if group is None or not self._model.can_mark(path):
+        if group is None or group.ignored or not self._model.can_mark(path):
             return
         if path in self._marked:
             self._marked.discard(path)
@@ -1052,7 +1094,7 @@ class Controller(QObject):
     @Slot(str)
     def keepOnly(self, path: str) -> None:  # noqa: N802
         group = self._group_of(path)
-        if group is None or not self._model.can_mark(path):
+        if group is None or group.ignored or not self._model.can_mark(path):
             return
         for f in group.files:
             if f.path == path:
@@ -1074,7 +1116,11 @@ class Controller(QObject):
         self._marks_changed(group)
 
     def _apply_rule(self, rule: KeepRule) -> None:
-        infos = [[FileInfo(f.path, f.size, f.mtime) for f in g.files] for g in self._model.groups]
+        infos = [
+            [FileInfo(f.path, f.size, f.mtime) for f in g.files]
+            for g in self._model.groups
+            if not g.ignored
+        ]
         self._marked.clear()
         self._marked.update(marks_for_rule(infos, rule))
 
@@ -1127,6 +1173,7 @@ class Controller(QObject):
             "kind": group.kind.value,
             "title": group.title,
             "digest": group.digest.split("#", 1)[0],
+            "ignored": group.ignored,
         }
 
     @Property("QVariantMap", notify=selectionChanged)
@@ -1147,7 +1194,7 @@ class Controller(QObject):
             "kind": group.kind.value,
             "isImage": f.preview == "image",
             "marked": self._model.is_marked(f.path),
-            "canMark": self._model.can_mark(f.path),
+            "canMark": not group.ignored and self._model.can_mark(f.path),
             "copies": len(group.files),
             "dimensions": "",
         }
@@ -1220,7 +1267,11 @@ class Controller(QObject):
         if self._filter_extensions is not None:
             marked = {path for path in marked if self._model.can_mark(path)}
         return plan_from_marks(
-            ((g.index, [f.path for f in g.files], g.size) for g in self._model.groups),
+            (
+                (g.index, [f.path for f in g.files], g.size)
+                for g in self._model.groups
+                if not g.ignored
+            ),
             marked,
         )
 

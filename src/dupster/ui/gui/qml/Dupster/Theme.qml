@@ -11,7 +11,6 @@ QtObject {
 
     // Surfaces
     readonly property color bg: dark ? "#0B0E14" : "#F3F5F9"
-    readonly property color bgGlow: dark ? "#10202A" : "#E6F4FB"
     readonly property color surface: dark ? "#131821" : "#FFFFFF"
     readonly property color surfaceAlt: dark ? "#181E29" : "#F7F9FC"
     readonly property color surfaceHover: dark ? "#1E2532" : "#EEF2F8"

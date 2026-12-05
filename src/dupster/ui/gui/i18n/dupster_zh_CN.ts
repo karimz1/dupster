@@ -565,6 +565,34 @@
         <source>Keep</source>
         <translation>保留</translation>
     </message>
+    <message>
+        <source>Expand group</source>
+        <translation>展开组</translation>
+    </message>
+    <message>
+        <source>Collapse group</source>
+        <translation>折叠组</translation>
+    </message>
+    <message>
+        <source>Ignored</source>
+        <translation>已忽略</translation>
+    </message>
+    <message>
+        <source>Ignore group</source>
+        <translation>忽略此组</translation>
+    </message>
+    <message>
+        <source>Include group again</source>
+        <translation>重新纳入此组</translation>
+    </message>
+    <message>
+        <source>File actions</source>
+        <translation>文件操作</translation>
+    </message>
+    <message>
+        <source>%1 of %2 marked for removal</source>
+        <translation>已标记移除 %1 项，共 %2 项</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -641,8 +669,8 @@
         <translation>GitHub 上的 Dupster</translation>
     </message>
     <message>
-        <source>About and updates</source>
-        <translation>关于与更新</translation>
+        <source>Settings</source>
+        <translation>设置</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -659,6 +687,18 @@
     <message>
         <source>Dark</source>
         <translation>深色</translation>
+    </message>
+    <message>
+        <source>Interface scale</source>
+        <translation>界面缩放</translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation>%1%</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
     </message>
 </context>
 <context>
@@ -1031,6 +1071,26 @@
     <message>
         <source>Move to %1</source>
         <translation>移到%1</translation>
+    </message>
+    <message>
+        <source>Focus results</source>
+        <translation>聚焦结果</translation>
+    </message>
+    <message>
+        <source>Show overview</source>
+        <translation>显示概览</translation>
+    </message>
+    <message>
+        <source>File types</source>
+        <translation>文件类型</translation>
+    </message>
+    <message>
+        <source>Collapse all groups</source>
+        <translation>折叠所有组</translation>
+    </message>
+    <message>
+        <source>Expand all groups</source>
+        <translation>展开所有组</translation>
     </message>
 </context>
 <context>

@@ -220,10 +220,10 @@ def main() -> None:
     controller.updater.check(False)
     wait_for(lambda: controller.updater.state == "available")
     shot("15-update-banner", 900)
-    about = window.findChild(QObject, "aboutDialog")
-    QMetaObject.invokeMethod(about, "open")
+    settings_dialog = window.findChild(QObject, "settingsDialog")
+    QMetaObject.invokeMethod(settings_dialog, "open")
     shot("16-about-version", 900)
-    QMetaObject.invokeMethod(about, "close")
+    QMetaObject.invokeMethod(settings_dialog, "close")
     controller.updater.dismiss()
     pump(400)
 

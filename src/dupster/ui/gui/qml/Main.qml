@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Effects
 import QtQuick.Layouts
 import Dupster
 
@@ -10,7 +9,9 @@ ApplicationWindow {
     height: backend.windowSize.height
     minimumWidth: 800
     minimumHeight: 480
-    readonly property bool compactHeader: width < 1240
+    readonly property bool compactHeader: surface.width < 1240
+    readonly property bool narrowHeader: surface.width < 700
+    readonly property bool resultsFocused: shownPage === "results" && !!stack.currentItem?.focusMode
     // Opens maximized (not full screen) unless the user last left it restored.
     Component.onCompleted: {
         showPage(backend.page)
@@ -23,6 +24,24 @@ ApplicationWindow {
     font.family: Theme.font
 
     Binding { target: Theme; property: "mode"; value: backend.themeMode }
+
+    Scale {
+        id: interfaceScale
+        xScale: backend.uiScale / 100
+        yScale: xScale
+    }
+
+    Item {
+        id: surface
+        width: window.width / interfaceScale.xScale
+        height: window.height / interfaceScale.yScale
+        transform: interfaceScale
+    }
+
+    // Keep popups in the same logical coordinates as their controls.
+    Overlay.overlay.transform: interfaceScale
+    Overlay.overlay.width: surface.width
+    Overlay.overlay.height: surface.height
 
     readonly property var steps: [
         { page: "start", label: qsTr("Choose folder") },
@@ -54,39 +73,22 @@ ApplicationWindow {
         return 0
     }
 
-    // Soft brand glow behind everything.
     Item {
-        anchors.fill: parent
-        Rectangle {
-            id: glow
-            width: 760; height: 520; radius: 260
-            x: -220; y: -300
-            color: Theme.bgGlow
-            visible: false
-        }
-        MultiEffect {
-            source: glow
-            anchors.fill: glow
-            blurEnabled: true
-            blur: 1.0
-            blurMax: 64
-            autoPaddingEnabled: true
-            opacity: Theme.dark ? 0.7 : 0.9
-        }
-    }
-
-    header: Item {
-        implicitHeight: 68
+        id: appHeader
+        parent: surface
+        width: parent.width
+        visible: !window.resultsFocused
+        height: visible ? 68 : 0
         Rectangle {
             anchors.fill: parent
-            color: Theme.dark ? Qt.rgba(0.07, 0.09, 0.13, 0.85) : Qt.rgba(1, 1, 1, 0.78)
+            color: Theme.surface
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
         }
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 16
-            spacing: 12
+            anchors.leftMargin: window.narrowHeader ? 8 : 24
+            anchors.rightMargin: window.narrowHeader ? 8 : 16
+            spacing: window.narrowHeader ? 6 : 12
             Image {
                 source: logoUrl
                 sourceSize: Qt.size(68, 72)
@@ -96,6 +98,7 @@ ApplicationWindow {
                 mipmap: true
             }
             ColumnLayout {
+                visible: !window.narrowHeader
                 spacing: 0
                 Text {
                     text: "Dupster"
@@ -104,7 +107,7 @@ ApplicationWindow {
                 }
                 Text {
                     objectName: "headerVersion"
-                    visible: window.width >= 900
+                    visible: surface.width >= 900
                     text: qsTr("Duplicate File Finder · v%1").arg(backend.appVersion)
                     font.family: Theme.font; font.pixelSize: Theme.textSm
                     color: Theme.textMuted
@@ -155,7 +158,7 @@ ApplicationWindow {
                             // hover and keyboard focus highlight
                             anchors.fill: parent
                             anchors.leftMargin: -6
-                            anchors.rightMargin: step.index < window.steps.length - 1 ? 34 : -6
+                            anchors.rightMargin: !window.narrowHeader && step.index < window.steps.length - 1 ? 34 : -6
                             radius: 17
                             color: step.hovered ? Theme.surfaceHover : "transparent"
                             border.width: step.activeFocus ? 2 : 0
@@ -186,7 +189,7 @@ ApplicationWindow {
                                 }
                             }
                             Text {
-                                visible: !window.compactHeader || step.active
+                                visible: !window.compactHeader || (step.active && !window.narrowHeader)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: step.modelData.label
                                 font.family: Theme.font; font.pixelSize: Theme.textMd
@@ -195,7 +198,7 @@ ApplicationWindow {
                                 color: step.active ? Theme.text : (step.reachable ? Theme.accent : Theme.textMuted)
                             }
                             Rectangle {
-                                visible: step.index < window.steps.length - 1
+                                visible: !window.narrowHeader && step.index < window.steps.length - 1
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 28; height: 2; radius: 1
                                 color: step.done ? Theme.accent : Theme.border
@@ -204,7 +207,7 @@ ApplicationWindow {
                         MouseArea {
                             id: stepMa
                             anchors.fill: parent
-                            anchors.rightMargin: step.index < window.steps.length - 1 ? 34 : 0
+                            anchors.rightMargin: !window.narrowHeader && step.index < window.steps.length - 1 ? 34 : 0
                             hoverEnabled: true
                             enabled: step.reachable
                             cursorShape: step.reachable ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -223,11 +226,12 @@ ApplicationWindow {
             AppButton {
                 id: supportButton
                 objectName: "donateButton"
+                visible: surface.width >= 360
                 variant: "ghost"
                 iconName: "heart"
                 text: qsTr("Support")
                 implicitHeight: 38
-                readonly property bool iconOnly: window.width < 1000
+                readonly property bool iconOnly: surface.width < 1000
                 leftPadding: 12; rightPadding: 14
                 ToolTip.visible: hovered
                 ToolTip.delay: 500
@@ -247,15 +251,18 @@ ApplicationWindow {
             }
             IconButton {
                 objectName: "repoButton"
+                visible: surface.width >= 360
                 iconName: "github"
                 tip: qsTr("Dupster on GitHub")
                 onClicked: backend.openRepo()
             }
             IconButton {
-                objectName: "aboutButton"
-                iconName: "info"
-                tip: qsTr("About and updates")
-                onClicked: about.open()
+                objectName: "settingsButton"
+                iconName: "settings"
+                tip: qsTr("Settings")
+                Accessible.name: tip
+                focusPolicy: Qt.StrongFocus
+                onClicked: settingsDialog.open()
                 Rectangle {
                     visible: backend.updater.state === "available"
                     width: 9; height: 9; radius: 5
@@ -265,32 +272,15 @@ ApplicationWindow {
                     anchors.margins: 6
                 }
             }
-            IconButton {
-                id: themeButton
-                iconName: backend.themeMode === "dark" ? "moon" : (backend.themeMode === "light" ? "sun" : "sun-moon")
-                tip: qsTr("Appearance")
-                onClicked: themeMenu.open()
-                AppMenu {
-                    id: themeMenu
-                    y: parent.height + 8
-                    x: parent.width - width
-                    width: 220
-                    current: backend.themeMode
-                    items: [
-                        { value: "system", label: qsTr("Match system"), icon: "sun-moon" },
-                        { value: "light", label: qsTr("Light"), icon: "sun" },
-                        { value: "dark", label: qsTr("Dark"), icon: "moon" }
-                    ]
-                    onPicked: (value) => backend.setThemeMode(value)
-                }
-            }
         }
     }
 
     UpdateBanner {
         id: banner
+        parent: surface
         objectName: "updateBanner"
-        anchors.top: parent.top
+        visible: backend.updater.bannerVisible && !window.resultsFocused
+        anchors.top: appHeader.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.topMargin: visible ? 12 : 0
@@ -301,6 +291,7 @@ ApplicationWindow {
 
     StackView {
         id: stack
+        parent: surface
         objectName: "pageStack"
         anchors.top: banner.bottom
         anchors.left: parent.left
@@ -342,7 +333,7 @@ ApplicationWindow {
 
     ConfirmDialog { id: confirm; objectName: "confirmDialog" }
     RescanDialog { id: rescanConfirm; objectName: "rescanConfirm" }
-    AboutDialog { id: about; objectName: "aboutDialog" }
+    AboutDialog { id: settingsDialog; objectName: "settingsDialog" }
 
     Toast {
         id: toast

@@ -3,9 +3,10 @@ import QtQuick.Controls.Basic
 
 TextField {
     id: field
-    implicitHeight: 40
-    leftPadding: 40
-    rightPadding: 34
+    property bool compact: false
+    implicitHeight: compact ? 34 : 40
+    leftPadding: compact ? 8 : 40
+    rightPadding: compact ? (text === "" ? 8 : 28) : 34
     font.family: Theme.font
     font.pixelSize: Theme.textBase
     color: Theme.text
@@ -19,6 +20,7 @@ TextField {
         border.color: field.activeFocus ? Theme.accent : Theme.border
         Behavior on border.color { ColorAnimation { duration: Theme.fast } }
         Icon {
+            visible: !field.compact
             anchors.left: parent.left
             anchors.leftMargin: 13
             anchors.verticalCenter: parent.verticalCenter
@@ -31,8 +33,8 @@ TextField {
         anchors.right: parent.right
         anchors.rightMargin: 4
         anchors.verticalCenter: parent.verticalCenter
-        width: 30
-        height: 30
+        width: field.compact ? 24 : 30
+        height: width
         iconName: "x"
         iconSize: 15
         visible: field.text !== ""

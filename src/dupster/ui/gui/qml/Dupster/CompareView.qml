@@ -101,6 +101,16 @@ Item {
                 opacity: enabled ? 1 : 0.4
                 onClicked: backend.stepGroup(1)
             }
+            IconButton {
+                iconName: view.info.ignored ? "eye-off" : "eye"
+                tip: view.info.ignored ? qsTranslate("ListResults", "Include group again")
+                                       : qsTranslate("ListResults", "Ignore group")
+                Accessible.name: tip
+                focusPolicy: Qt.StrongFocus
+                active: !!view.info.ignored
+                enabled: !backend.removing
+                onClicked: backend.toggleGroupIgnored(view.info.index)
+            }
         }
 
         ListView {

@@ -123,3 +123,54 @@ def test_start_page_fits_narrow_windows(make_ui, tmp_path, width):
         assert right <= width + 1, f"{name} is cut off at {width}px ({right})"
     scroller = find(window, "startScroller")
     assert scroller.property("contentWidth") <= width + 1
+
+
+def test_interface_scale_applies_live_and_dropdown_scrolls_in_light_mode(make_ui, settings):
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    settings.setValue("theme", "light")
+    controller, window, warnings = make_ui()
+    window.resize(1000, 640)
+    settings_button = find(window, "settingsButton")
+    click(window, settings_button)
+    wait_for(lambda: find(window, "settingsDialog").property("opened"))
+    click(window, find(window, "themePicker"))
+    click(window, find(window, "themePickerOption_2"))
+    assert controller.themeMode == "dark"
+    click(window, find(window, "themePicker"))
+    click(window, find(window, "themePickerOption_1"))
+    assert controller.themeMode == "light"
+    assert find(window, "languagePicker") is not None
+    click(window, find(window, "autoUpdateCheck"))
+    assert not controller.updater.enabled
+    click(window, find(window, "checkUpdatesButton"))
+    wait_for(lambda: controller.updater.state == "current")
+    selector = find(window, "interfaceScaleSelector")
+    click(window, selector)
+
+    scrollbar = find(window, "interfaceScaleSelectorScrollBar")
+    assert scrollbar.property("needed")
+    options = find(window, "interfaceScaleSelectorOptions")
+    assert options.property("currentItem").property("selected")
+    _wheel(window, options, times=3)
+    assert options.property("contentY") > 0
+
+    QTest.keyClick(window, Qt.Key.Key_End)
+    QTest.keyClick(window, Qt.Key.Key_Return)
+    wait_for(lambda: controller.uiScale == 300)
+    scene_width = settings_button.mapToScene(QPointF(settings_button.width(), 0)).x()
+    scene_width -= settings_button.mapToScene(QPointF(0, 0)).x()
+    assert scene_width == pytest.approx(settings_button.width() * 3)
+    assert settings.value("appearance/uiScale", type=int) == 300
+
+    window.resize(800, 480)
+    pump(150)
+    center = selector.mapToScene(QPointF(selector.width() / 2, selector.height() / 2))
+    assert 0 < center.x() < window.width()
+    assert 0 < center.y() < window.height()
+    click(window, selector)
+    QTest.keyClick(window, Qt.Key.Key_Home)
+    QTest.keyClick(window, Qt.Key.Key_Return)
+    wait_for(lambda: controller.uiScale == 75)
+    assert not warnings
