@@ -468,6 +468,14 @@ jobs:
           | macOS | [Apple silicon](${DOWNLOAD}/dupster-gui-darwin-arm64.dmg) · [Intel](${DOWNLOAD}/dupster-gui-darwin-amd64.dmg) | Open the .dmg and drag Dupster to Applications. |
           | Linux | [x64](${DOWNLOAD}/dupster-gui-linux-amd64.AppImage) · [ARM64](${DOWNLOAD}/dupster-gui-linux-arm64.AppImage) | Make the AppImage executable and open it. |
 
+          ### If macOS says “Dupster is damaged”
+
+          macOS can show this message because Dupster is not notarized by Apple. If you downloaded Dupster from the links above, drag it to Applications, run this command in Terminal, then open Dupster again. Adjust the path if you installed it elsewhere.
+
+          \`\`\`bash
+          xattr -cr "/Applications/Dupster.app"
+          \`\`\`
+
           ## Download the terminal app (TUI / CLI)
 
           | Platform | Download |
