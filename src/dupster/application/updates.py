@@ -243,10 +243,11 @@ def http_fetch(url: str, timeout: float = 10.0) -> bytes:
     request = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
     )
-    # Frozen builds must not rely on an OpenSSL CA path from the build host.
     import certifi
 
-    context = ssl.create_default_context(cafile=certifi.where())
+    # Keep system trust and include public roots for bundled OpenSSL builds.
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
     with urllib.request.urlopen(
         request, timeout=timeout, context=context
     ) as response:  # noqa: S310

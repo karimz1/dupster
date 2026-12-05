@@ -31,10 +31,12 @@ function New-TestFolder {
     return $data
 }
 
-# --version, the window self-test, and a real scan that must find 3 groups.
+# Check version, update connectivity, and a window scan that must find 3 groups.
 function Test-App($exe, $data, $shot) {
     $r = Run $exe '--version'
     if ($r.Code -ne 0 -or $r.Output -notmatch 'Dupster \d') { Fail "$exe --version failed" }
+    $r = Run $exe '--check-update-connection'
+    if ($r.Code -ne 0 -or $r.Output -notmatch 'Update endpoint TLS check passed') { Fail "$exe --check-update-connection failed" }
     $env:QT_QPA_PLATFORM = 'offscreen'
     $r = Run $exe '--self-test'
     if ($r.Code -ne 0 -or $r.Output -notmatch 'self-test passed') { Fail "$exe --self-test failed" }

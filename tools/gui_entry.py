@@ -3,7 +3,7 @@
     Dupster [FOLDER]            open the window, optionally with FOLDER chosen
     Dupster gui [FOLDER]        the same (used by the Explorer context menu)
     Dupster --version           print the version and quit
-    Dupster --check-update-connection  check the GitHub update endpoint
+    Dupster --check-update-connection  check the GitHub release API and asset download
     Dupster --self-test         open the window, check it works, quit
 """
 
@@ -62,9 +62,19 @@ def main() -> int:
         print(f"Dupster {__version__}")
         return 0
     if args and args[0] == "--check-update-connection":
-        from dupster.application.updates import RELEASES_API, http_fetch
+        from dupster.application import updates
 
-        http_fetch(RELEASES_API)
+        try:
+            # Use the published release even when this build has a higher version.
+            release = updates.check_for_update("0.0.0")
+            if release is None or updates.CHECKSUMS_ASSET not in release.assets:
+                raise updates.UpdateError("No published stable release with checksums")
+            checksums = updates.http_fetch(release.assets[updates.CHECKSUMS_ASSET])
+            if not updates.parse_checksums(checksums.decode("utf-8")):
+                raise updates.UpdateError("The release checksum file is empty or invalid")
+        except (ImportError, OSError, ValueError, updates.UpdateError) as exc:
+            print(f"Update endpoint TLS check failed: {exc}", file=sys.stderr)
+            return 1
         print("Update endpoint TLS check passed")
         return 0
     if args and args[0] in ("--help", "-h"):
