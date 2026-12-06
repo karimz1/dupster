@@ -83,7 +83,7 @@ Read the **[Terminal & CLI Guide](docs/cli-and-tui.md)** for standalone CLI down
 
 - **[Contributing](CONTRIBUTING.md)** · **[Code of Conduct](CODE_OF_CONDUCT.md)** · **[Security Policy](SECURITY.md)**
 - Listed on [![AwesomeTUI.com](https://img.shields.io/badge/AwesomeTUI.com-Listed-8A2BE2.svg)](https://awesometui.com/dupster) [![awesome-tuis](https://img.shields.io/badge/awesomeTUIs-Github-8A2BE2.svg)](https://github.com/rothgar/awesome-tuis) [![Featured on LinuxLinks](https://img.shields.io/badge/Featured%20on-LinuxLinks-2EA44F.svg)](https://www.linuxlinks.com/dupster-duplicate-file-finder/) [![Featured on PitchHut](https://img.shields.io/badge/Featured%20on-PitchHut-2EA44F.svg)](https://www.pitchhut.com/project/dupster-duplicate-file-finder) [![Dupster on AlternativeTo](https://alternativeto.net/static/badges/badge-compact-dark.svg)](https://alternativeto.net/software/dupster/about/?utm_source=badge&utm_medium=referral)
-
+Featured on AreWeCleanYet: https://arewecleanyet.org/apps/dupster/
 Built by [Karim Zouine](https://github.com/karimz1). If Dupster saved you disk space, consider starring the repository or supporting development via [GitHub Sponsors](https://github.com/sponsors/karimz1), [PayPal](https://www.paypal.com/paypalme/KarimZouine972), or [Buy Me a Coffee](https://buymeacoffee.com/karimz1).
 
 Licensed under the [Apache 2.0 License](LICENSE).
